@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spinny Retail Hub CX Health Radar — All-India Network Audit</title>
+  <meta name="description" content="Independent public-data CX health radar auditing all 68 Spinny Car Hubs, Spinny Parks, and Mini Parks across India — combining live Google Maps ratings, 9,247 active hub cars, Gemini-classified complaint themes, and a 16-hub unbiased 90-day newest-reviews audit." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="assets/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">SP</div>
+        <div>
+          <div class="brand-title-row">
+            <h1>Spinny Retail Hub CX Health Radar</h1>
+            <span class="badge badge-plum">All-India 68-Hub Network · Independent Public Audit</span>
+          </div>
+          <p class="brand-subtitle">
+            Car Hubs, Spinny Parks &amp; Mini Parks across 41 cities · Built by <strong>Lakshay Papneja</strong> ·
+            <a class="header-link" href="mailto:thefinancialnerds@gmail.com">thefinancialnerds@gmail.com</a> ·
+            <a class="header-link" href="https://lakshaypapneja.me" target="_blank" rel="noopener noreferrer">lakshaypapneja.me</a>
+          </p>
+        </div>
+      </div>
+
+      <div class="snapshot-meta">
+        <div class="meta-pill">
+          <span class="meta-label">Data Pull Date</span>
+          <strong class="meta-value mono" id="pull-date">Loading…</strong>
+        </div>
+        <div class="meta-pill">
+          <span class="meta-label">Scored Hubs</span>
+          <strong class="meta-value mono" id="meta-hubs">—</strong>
+        </div>
+        <div class="meta-pill">
+          <span class="meta-label">Live Hub Inventory</span>
+          <strong class="meta-value mono" id="meta-inventory">—</strong>
+        </div>
+      </div>
+    </div>
+
+    <nav class="nav-strip" aria-label="Dashboard sections">
+      <div class="container nav-inner">
+        <button class="nav-tab active" data-tab="hubs" type="button">
+          All India Hubs <span class="tab-count" id="count-hubs">—</span>
+        </button>
+        <button class="nav-tab" data-tab="watchlist" type="button">
+          Priority Watchlist <span class="tab-count tab-count-danger" id="count-watchlist">—</span>
+        </button>
+        <button class="nav-tab" data-tab="formats" type="button">
+          Formats, Metros &amp; Journey <span class="tab-count" id="count-metros">—</span>
+        </button>
+        <button class="nav-tab" data-tab="audit90" type="button">
+          16-Hub Unbiased 90d Audit <span class="tab-count tab-count-plum" id="count-audit90">—</span>
+        </button>
+        <button class="nav-tab nav-tab-right" data-tab="methodology" type="button">
+          Methodology &amp; Privacy
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container main-content">
+    <div class="sample-notice" role="note" id="notice-banner">
+      <strong>Independent Public-Data Audit:</strong> Every metric is computed directly from Spinny’s public hub directory (68 active hubs, 9,280 listed cars) and live Google Maps reviews — not official Spinny corporate data. All-India hub scores use a uniform Google Places sample across all 67 reviewed hubs; the separate 16-hub tab presents 100% uncapped newest-first 90-day reviews without blending frames. Zero reviewer names or PII are stored.
+    </div>
+
+    <!-- KPI Strip -->
+    <section class="kpi-grid" aria-label="All-India Spinny Hub CX KPIs">
+      <article class="kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-label">Median Lifetime Rating</span>
+          <span class="kpi-tag">All 67 Hubs</span>
+        </div>
+        <div class="kpi-value mono" id="kpi-lifetime">—</div>
+        <div class="kpi-sub" id="kpi-lifetime-sub">Across 91,071 lifetime Google reviews</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-label">Car Hub vs. Park Friction</span>
+          <span class="kpi-tag">Format Gap</span>
+        </div>
+        <div class="kpi-value mono text-danger" id="kpi-format-gap">—</div>
+        <div class="kpi-sub" id="kpi-format-gap-sub">Mall Car Hubs vs. Spinny Parks 1–2★ rate</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-label">Sampled 1–2★ Share</span>
+          <span class="kpi-tag">Places Sample</span>
+        </div>
+        <div class="kpi-value mono text-danger" id="kpi-lowstar">—</div>
+        <div class="kpi-sub" id="kpi-lowstar-sub">vs. 8.3% unbiased newest-first (16 hubs)</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-label">At-Risk Hubs</span>
+          <span class="kpi-tag">Critical + Watch</span>
+        </div>
+        <div class="kpi-value mono text-warn" id="kpi-atrisk">—</div>
+        <div class="kpi-sub" id="kpi-atrisk-sub">Hubs scoring under 75 / 100</div>
+      </article>
+      <article class="kpi-card kpi-card-highlight">
+        <div class="kpi-header">
+          <span class="kpi-label">Live Cars in At-Risk Hubs</span>
+          <span class="kpi-tag tag-plum">Balance Sheet</span>
+        </div>
+        <div class="kpi-value mono text-plum" id="kpi-inv-risk">—</div>
+        <div class="kpi-sub" id="kpi-inv-risk-sub">Active retail inventory exposed to hub CX friction</div>
+      </article>
+    </section>
+
+    <div class="insight-strip" id="kpi-insight-note">
+      <strong>Core Finding:</strong> Loading live hub diagnostics…
+    </div>
+
+    <!-- TAB 1: ALL INDIA HUBS -->
+    <section id="tab-hubs" class="tab-panel active">
+      <div class="charts-grid">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Format Friction Gap: Car Hubs vs. Spinny Parks vs. Mini Parks</h2>
+              <p class="card-sub">Sampled 1–2★ review share (%) and median CX Health Score by physical hub format</p>
+            </div>
+            <span class="chip">Format Benchmark</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart-format-gap"></canvas>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Retail Hub Complaint Themes (1–3★ Sampled Reviews)</h2>
+              <p class="card-sub">Click any bar to filter the hub table below · Keyword rules + Gemini LLM</p>
+            </div>
+            <span class="chip" id="llm-badge">Keywords + LLM</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart-themes"></canvas>
+          </div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-header card-header-wrap">
+          <div>
+            <h2>All 67 Scored Spinny Retail Hubs — Click Any Hub for Deep-Dive &amp; Fix Playbook</h2>
+            <p class="card-sub">Default sorted by Health Score ascending (highest priority first) · Click any column header to sort</p>
+          </div>
+          <div class="header-actions">
+            <button id="btn-reset-filters" class="btn btn-ghost" type="button">Reset Filters</button>
+            <button id="btn-export-csv" class="btn btn-primary" type="button">Export Filtered CSV</button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <input type="search" id="filter-search" class="input" placeholder="Search hub, mall, locality, city (Kandivali, Yelahanka, Hinjewadi, OMR…)" aria-label="Search Spinny hubs" />
+          <select id="filter-metro" class="select" aria-label="Filter by metro">
+            <option value="">All 32 Metros</option>
+          </select>
+          <select id="filter-format" class="select" aria-label="Filter by hub format">
+            <option value="">All Formats</option>
+            <option value="Car Hub">Car Hub (Mall / Urban)</option>
+            <option value="Spinny Park">Spinny Park (Mega Yard)</option>
+            <option value="Mini Park / Hub">Mini Park / Hub</option>
+          </select>
+          <select id="filter-theme" class="select" aria-label="Filter by top complaint theme">
+            <option value="">All Themes</option>
+          </select>
+          <select id="filter-band" class="select" aria-label="Filter by health band">
+            <option value="">All Health Bands</option>
+            <option value="critical">Critical (&lt; 55)</option>
+            <option value="watch">Watch (55–74)</option>
+            <option value="healthy">Healthy (75–87)</option>
+            <option value="strong">Strong (88+)</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table" id="hubs-table">
+            <thead>
+              <tr>
+                <th data-sort="name" class="sortable">Retail Hub</th>
+                <th data-sort="hub_format" class="sortable">Format</th>
+                <th data-sort="inventory_count" class="sortable num">Live Cars</th>
+                <th data-sort="health_score" class="sortable sorted-asc num">Health Score</th>
+                <th data-sort="rating" class="sortable num">Lifetime ★</th>
+                <th data-sort="sample_mean" class="sortable num">Sample ★</th>
+                <th data-sort="low_star_share" class="sortable num">1–2★ Share</th>
+                <th data-sort="top_theme" class="sortable">Primary Theme</th>
+                <th data-sort="review_count" class="sortable num">Total Reviews</th>
+              </tr>
+            </thead>
+            <tbody id="hubs-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <span class="pagination-info" id="pagination-info">Showing 0 of 0 hubs</span>
+          <div class="pagination-controls">
+            <button id="btn-prev-page" class="btn btn-ghost" type="button">Previous</button>
+            <span class="mono page-indicator" id="page-indicator">1 / 1</span>
+            <button id="btn-next-page" class="btn btn-ghost" type="button">Next</button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 2: PRIORITY WATCHLIST -->
+    <section id="tab-watchlist" class="tab-panel">
+      <div class="section-intro card card-accent-danger">
+        <div class="intro-row">
+          <div>
+            <h2>Priority CX Intervention Watchlist — Highest-Risk Retail Hubs</h2>
+            <p class="card-sub" style="font-weight:600;color:var(--text);">
+              Strict eligibility rule: Health Score &lt; 75 (Critical/Watch) or ≥ 40% sampled 1–2★ share, with at least 10 lifetime Google reviews. Only anonymized 1–3★ quotes are shown.
+            </p>
+            <p class="card-sub">
+              Every card pairs the hub’s live car inventory exposure with its #1 driving complaint theme, a tailored operational intervention playbook, and verbatim customer friction quotes.
+            </p>
+          </div>
+          <div class="filter-inline">
+            <select id="watch-format-filter" class="select" aria-label="Filter watchlist by format">
+              <option value="">All Formats</option>
+              <option value="Car Hub">Car Hub</option>
+              <option value="Spinny Park">Spinny Park</option>
+              <option value="Mini Park / Hub">Mini Park / Hub</option>
+            </select>
+            <select id="watch-theme-filter" class="select" aria-label="Filter watchlist by theme">
+              <option value="">All Driving Themes</option>
+            </select>
+            <input type="search" id="watch-search" class="input" placeholder="Search hub or city…" aria-label="Search priority watchlist" />
+          </div>
+        </div>
+      </div>
+
+      <div id="watchlist-grid" class="falling-grid"></div>
+    </section>
+
+    <!-- TAB 3: FORMATS, METROS & JOURNEY -->
+    <section id="tab-formats" class="tab-panel">
+      <div class="section-header-inline">
+        <h2>1. Physical Format Scorecard — Spinny Park vs. Mall Car Hub vs. Mini Park</h2>
+        <span class="card-sub">Click any format card to inspect its hubs in the All-India Table</span>
+      </div>
+      <div id="format-cards-grid" class="format-grid"></div>
+
+      <div class="charts-grid" style="margin-top: 18px;">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>2. Buyer vs. Seller Hub Friction Split</h2>
+              <p class="card-sub">Reviews explicitly describing buying a car vs. selling a car at Spinny hubs</p>
+            </div>
+            <span class="chip">Journey Role</span>
+          </div>
+          <div id="journey-cards" class="journey-stack"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>3. Top Metros — Hub Health Band Distribution</h2>
+              <p class="card-sub">Critical / Watch / Healthy / Strong hub split across Spinny’s largest markets</p>
+            </div>
+            <span class="chip">Metro Mix</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart-metro-bands"></canvas>
+          </div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-header card-header-wrap">
+          <div>
+            <h2>All 32 Metros &amp; Cities — Click Any Metro to Drill Into Its Hubs</h2>
+            <p class="card-sub">Live inventory, hub health distribution, low-star share, and top complaint theme by market</p>
+          </div>
+          <input type="search" id="metro-search" class="input" style="max-width:260px;" placeholder="Filter metro or state…" aria-label="Filter metros" />
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Metro / City</th>
+                <th>State</th>
+                <th class="num">Hubs</th>
+                <th class="num">Live Cars</th>
+                <th class="num">Median ★</th>
+                <th class="num">Median Health</th>
+                <th class="num">1–2★ Share</th>
+                <th>Health Distribution</th>
+                <th>Top Theme</th>
+              </tr>
+            </thead>
+            <tbody id="metros-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 4: 16-HUB UNBIASED 90-DAY AUDIT -->
+    <section id="tab-audit90" class="tab-panel">
+      <div class="section-intro card card-accent-plum">
+        <div class="intro-row">
+          <div>
+            <h2>16-Hub Expansion &amp; Tier-2 Unbiased 90-Day Census (313 Consecutive Newest Reviews)</h2>
+            <p class="card-sub">
+              <strong>Why this tab is separated from the 67-hub Places sample:</strong> Standard Google Places API calls return 5 “most relevant” reviews per hub, which naturally over-indexes on long 1★ complaints (<strong>19.7%</strong>). For Spinny’s 16 newest expansion &amp; Tier-2 hubs (Sonipat, Howrah, Karnal, Agra, Vadodara, Ludhiana, Electronic City, Dehradun, Bhopal, Mysuru, Guwahati, Trivandrum, Ambala, Patna, Prayagraj, Nashik), we pulled <strong>100% uncapped chronological newest-first reviews</strong> posted between <span class="mono" id="audit90-window">2026-09-19 and 2026-12-18</span> — revealing both the true unbiased 90-day complaint rate and Spinny’s owner reply rate.
+            </p>
+          </div>
+          <div class="new-store-stats" id="audit90-stats"></div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Weekly Unbiased 90-Day 1–2★ Share &amp; Review Volume</h2>
+              <p class="card-sub">Chronological weekly 1–2★ rate (line) vs. total newest reviews (bars) across the 16 audited hubs</p>
+            </div>
+            <span class="chip">Zero Capped Hubs</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart-audit90-weekly"></canvas>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Top Themes in Unbiased 90-Day Complaints (16 Hubs)</h2>
+              <p class="card-sub">Classified across every 1–3★ chronological review posted in the last 90 days</p>
+            </div>
+            <span class="chip">90d Newest-First</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart-audit90-themes"></canvas>
+          </div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2>16 Audited Expansion &amp; Tier-2 Hubs — True 90-Day Performance &amp; Owner Reply Rate</h2>
+            <p class="card-sub">Sorted by highest true 90-day 1–2★ share · Flags hubs with unanswered 1–2★ reviews</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Hub</th>
+                <th>Format</th>
+                <th class="num">Live Cars</th>
+                <th class="num">Lifetime ★</th>
+                <th class="num">True 90d ★</th>
+                <th class="num">90d Delta</th>
+                <th class="num">90d Reviews</th>
+                <th class="num">90d 1–2★ Share</th>
+                <th class="num">Owner Reply (1–2★)</th>
+                <th>Top 90d Theme</th>
+              </tr>
+            </thead>
+            <tbody id="audit90-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <div class="section-header-inline">
+        <h2>Verbatim 1–3★ Escalations in the 16-Hub Unbiased 90-Day Audit</h2>
+        <span class="card-sub">Highlights whether Spinny’s team replied publicly to each 1–3★ customer review</span>
+      </div>
+      <div id="audit90-quotes-grid" class="falling-grid"></div>
+    </section>
+
+    <!-- TAB 5: METHODOLOGY & PRIVACY -->
+    <section id="tab-methodology" class="tab-panel">
+      <div class="methodology-grid">
+        <article class="card">
+          <h2>Data Scope &amp; Two-Layer Separation</h2>
+          <ul class="method-list" id="method-scope-list"></ul>
+        </article>
+
+        <article class="card">
+          <h2>Why Two Separate Layers? (Zero Frame Blending)</h2>
+          <ul class="method-list">
+            <li><strong>Layer 1 — All-India 67-Hub Uniform Sample:</strong> Uses Google Places API (New) across 100% of active reviewed Spinny hubs (68 official listings minus 1 newly launched 0-review Indore hub). Because every hub is pulled identically (up to 5 Google “most relevant” reviews + live lifetime rating &amp; total review count + live Spinny website car inventory), cross-hub, format, and metro comparisons stay strictly apples-to-apples.</li>
+            <li><strong>Layer 2 — 16-Hub Unbiased 90-Day Audit:</strong> Uses Apify (<code>reviewsSort="newest"</code>, <code>personalData=false</code>) to pull 100% uncapped chronological reviews over the last 90 days for 16 expansion/Tier-2 hubs (313 reviews, 0 hubs capped). Kept strictly in its own tab so chronological reviews never mix with Google’s “most relevant” ranking.</li>
+            <li><strong>Volume &amp; Quote Guards:</strong> Priority Watchlist excludes hubs with &lt; 10 lifetime Google reviews. Hubs with 0% 1–2★ share hide <code>top_theme</code>. Every complaint panel strictly filters out 4★ and 5★ reviews.</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h2>8-Theme Classification &amp; Journey Role Pipeline</h2>
+          <p class="card-sub" style="margin-bottom:10px;">Every 1–3★ review passes through a two-stage classification pipeline tuned specifically to used-car retail hubs:</p>
+          <ol class="method-list">
+            <li><strong>Stage 1 — Deterministic Keyword Rules:</strong> Matches 8 canonical Spinny themes — <em>Hub Staff &amp; Test-Drive Ops</em>, <em>Inspection &amp; Car Condition</em>, <em>Warranty &amp; Post-Sale Support</em>, <em>Pricing, Valuation &amp; Holdback</em>, <em>RC Transfer &amp; Paperwork</em>, <em>Delivery Delay &amp; Handover Prep</em>, <em>5-Day Return &amp; Refund Delays</em>, and <em>Loan, EMI &amp; Insurance Friction</em> — plus <em>Car Buyer</em> vs. <em>Car Seller</em> journey cues.</li>
+            <li><strong>Stage 2 — Gemini LLM Pass (<code id="method-llm-model">gemini-3.5-flash-lite</code>):</strong> Classifies every 1–3★ text review (≥ 15 chars) into the exact 8 canonical themes and Buyer/Seller role with deterministic <code>temperature: 0</code> JSON output.</li>
+          </ol>
+        </article>
+
+        <article class="card">
+          <h2>Health Score Formula &amp; Strict Privacy Audit</h2>
+          <ul class="method-list">
+            <li><strong>Lifetime Google Rating (40 pts):</strong> Linearly maps 3.0★ (0 pts) to 5.0★ (40 pts).</li>
+            <li><strong>Sampled Momentum vs. Lifetime (25 pts):</strong> 0.0 delta = 18 pts; negative drops scale down to 0 pts; positive momentum scales up to 25 pts.</li>
+            <li><strong>Sampled 1–2★ Share (25 pts):</strong> 0% low-star = 25 pts; 100% low-star = 0 pts.</li>
+            <li><strong>Review Volume Confidence (10 pts):</strong> Log-scaled total lifetime review depth.</li>
+            <li><strong>Bands:</strong> <span class="pill pill-critical">Critical &lt;55</span> <span class="pill pill-watch">Watch 55–74</span> <span class="pill pill-healthy">Healthy 75–87</span> <span class="pill pill-strong">Strong 88+</span></li>
+            <li><strong>Zero-PII Guarantee:</strong> Extracted with <code>personalData: false</code> and stripped at ingestion — zero reviewer names, user IDs, avatars, profile links, or phone numbers exist anywhere in <code>/data</code>. Verified automatically by 15 assertions in <code>scripts/4-verify-privacy-and-data.mjs</code>.</li>
+          </ul>
+        </article>
+      </div>
+
+      <article class="card" id="excluded-hubs-card" style="display:none;">
+        <h2>Excluded Zero-Review Hubs (Transparency Log)</h2>
+        <p class="card-sub" style="margin-bottom:12px;">Listed in Spinny’s official 68-hub directory but excluded from health scoring because their Google Maps listing currently has 0 reviews:</p>
+        <ul class="method-list" id="excluded-hubs-list"></ul>
+      </article>
+    </section>
+  </main>
+
+  <!-- Hub Deep-Dive Slide-Over Drawer -->
+  <div id="hub-drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
+  <aside id="hub-drawer" class="hub-drawer" aria-label="Hub detail panel" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-badges" id="drawer-badges"></div>
+        <h2 id="drawer-title">Hub Name</h2>
+        <p class="drawer-sub" id="drawer-sub">City · State</p>
+      </div>
+      <button id="drawer-close" class="drawer-close" type="button" aria-label="Close hub details">&times;</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <div>
+          <strong>Lakshay Papneja</strong> ·
+          <a class="footer-link" href="mailto:thefinancialnerds@gmail.com">thefinancialnerds@gmail.com</a> ·
+          <a class="footer-link" href="https://lakshaypapneja.me" target="_blank" rel="noopener noreferrer">lakshaypapneja.me</a>
+        </div>
+        <div style="margin-top:3px;">Built independently from public Spinny directory &amp; Google Maps data — not affiliated with, sponsored by, or endorsed by Valuedrive Technologies Ltd. (Spinny).</div>
+      </div>
+      <span class="mono" id="footer-snapshot">Static JSON snapshot</span>
+    </div>
+  </footer>
+</body>
+</html>
