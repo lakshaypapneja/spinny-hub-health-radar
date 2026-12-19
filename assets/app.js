@@ -14,6 +14,7 @@
     search: '',
     metro: '',
     format: '',
+    direction: '',
     theme: '',
     band: '',
     watchFormat: '',
@@ -49,6 +50,21 @@
     return `<span class="fmt-pill fmt-mini">${esc(fmt || 'Mini Park')}</span>`;
   }
 
+  function directionPill(h) {
+    const d = h.dir_delta;
+    const basisTag = h.dir_basis === 'vs_prior_6m' ? `vs prior 6m (n=${h.prior_6m_count})` : 'vs lifetime';
+    if (h.direction === 'sliding') {
+      return `<span class="dir-pill dir-sliding" title="${esc(basisTag)}">↓ ${d != null ? d.toFixed(2) : ''}★ Sliding</span>`;
+    }
+    if (h.direction === 'improving') {
+      return `<span class="dir-pill dir-improving" title="${esc(basisTag)}">↑ +${d != null ? d.toFixed(2) : ''}★ Improving</span>`;
+    }
+    if (h.direction === 'stable') {
+      return `<span class="dir-pill dir-stable" title="${esc(basisTag)}">→ ${d >= 0 ? '+' : ''}${d != null ? d.toFixed(2) : '0.00'}★ Stable</span>`;
+    }
+    return `<span class="dir-pill dir-low" title="Requires ≥8 recent 90d reviews">Low Vol (n=${h.r90_count})</span>`;
+  }
+
   function themeLabel(id, short = false) {
     if (!id) return null;
     const t = THEME_MAP.get(id);
@@ -60,13 +76,6 @@
     const lbl = themeLabel(id, true);
     if (!lbl) return '<span class="delta-flat">—</span>';
     return `<span class="theme-pill">${esc(lbl)}</span>`;
-  }
-
-  function deltaBadge(d) {
-    if (d == null) return '<span class="delta-flat">—</span>';
-    if (d < -0.05) return `<span class="delta-neg mono">${d.toFixed(2)}★</span>`;
-    if (d > 0.05) return `<span class="delta-pos mono">+${d.toFixed(2)}★</span>`;
-    return `<span class="delta-flat mono">${d >= 0 ? '+' : ''}${d.toFixed(2)}★</span>`;
   }
 
   function roleBadge(role) {
@@ -90,50 +99,74 @@
   }
 
   function renderHeaderAndKpis() {
-    const { meta, kpis, format_breakdown, expansion_90d_audit } = DATA;
+    const { meta, kpis, peers, themes, formula } = DATA;
+    const spinnyB = peers.brands.find((b) => b.brand === 'spinny') || {};
+    const cars24B = peers.brands.find((b) => b.brand === 'cars24') || {};
+    const mtvB = peers.brands.find((b) => b.brand === 'truevalue') || {};
 
     $('pull-date').textContent = meta.snapshot_date;
-    $('meta-hubs').textContent = `${meta.scored_hubs} / ${meta.official_hubs_listed}`;
+    $('meta-hubs').textContent = `${meta.scored_hubs} scored`;
     $('meta-inventory').textContent = `${fmtNum(meta.total_live_inventory)} cars`;
 
     $('count-hubs').textContent = meta.scored_hubs;
+    $('count-peers').textContent = `${peers.brands.length} Brands`;
     $('count-watchlist').textContent = kpis.priority_watchlist_count;
     $('count-metros').textContent = `${meta.distinct_metros} Metros`;
-    $('count-audit90').textContent = `${expansion_90d_audit.meta.total_reviews} Rev`;
 
-    const park = format_breakdown.find((f) => f.format === 'Spinny Park') || {};
-    const hub = format_breakdown.find((f) => f.format === 'Car Hub') || {};
-    const mini = format_breakdown.find((f) => f.format === 'Mini Park / Hub') || {};
-    const gapRatio = park.low_star_share > 0 ? (hub.low_star_share / park.low_star_share).toFixed(1) : '—';
+    $('kpi-lowstar').textContent = fmtPct(kpis.true_90d_low_star_share);
+    $('kpi-lowstar-sub').textContent = `${kpis.true_90d_low_star_count} / ${fmtNum(meta.total_90d_reviews)} newest 90d reviews · avg ${kpis.true_90d_rating}★`;
 
-    $('kpi-lifetime').textContent = `${kpis.median_lifetime_rating.toFixed(1)}★`;
-    $('kpi-lifetime-sub').textContent = `Across ${fmtNum(meta.total_lifetime_reviews)} lifetime Google reviews`;
+    const peerGapPp =
+      spinnyB.low_star_90d_share != null && cars24B.low_star_90d_share != null
+        ? Number((spinnyB.low_star_90d_share - cars24B.low_star_90d_share).toFixed(1))
+        : null;
+    const peerEl = $('kpi-peer-gap');
+    if (peerGapPp != null) {
+      peerEl.textContent = `${peerGapPp > 0 ? '+' : ''}${peerGapPp}pp vs Cars24`;
+      peerEl.className = `kpi-value mono ${peerGapPp > 0.5 ? 'text-danger' : peerGapPp < -0.5 ? 'text-strong' : 'text-plum'}`;
+    }
+    $('kpi-peer-gap-sub').textContent = `Cars24 ${cars24B.low_star_90d_share}% (n=${fmtNum(cars24B.r90_reviews)}) · True Value ${mtvB.low_star_90d_share}% (n=${fmtNum(mtvB.r90_reviews)})`;
 
-    $('kpi-format-gap').textContent = `${gapRatio}×`;
-    $('kpi-format-gap-sub').textContent = `Car Hubs ${hub.low_star_share}% vs. Spinny Parks ${park.low_star_share}% (1–2★)`;
+    const dirDeltaStr =
+      kpis.direction_rating_delta != null
+        ? `${kpis.direction_rating_delta >= 0 ? '+' : ''}${kpis.direction_rating_delta.toFixed(2)}★ vs prior 6m`
+        : '90d vs prior 6m';
+    $('kpi-direction').textContent = `${kpis.sliding_hubs_count}↓ / ${kpis.improving_hubs_count}↑`;
+    $('kpi-direction-sub').textContent = `Sliding vs. improving hubs · ${dirDeltaStr} (n=${fmtNum(meta.total_prior_6m_reviews)} prior)`;
 
-    $('kpi-lowstar').textContent = fmtPct(kpis.sampled_low_star_share);
-    $('kpi-lowstar-sub').textContent = `${kpis.sampled_low_star_count}/${meta.total_sampled_reviews} sampled · vs. ${expansion_90d_audit.meta.low_star_share}% unbiased 90d (16 hubs)`;
-
-    $('kpi-atrisk').textContent = `${kpis.at_risk_hubs_count} / ${meta.scored_hubs}`;
-    $('kpi-atrisk-sub').textContent = `${kpis.critical_hubs} Critical (<55) · ${kpis.watch_hubs} Watch (55–74)`;
+    $('kpi-reply').textContent = fmtPct(kpis.owner_reply_rate_low_90d);
+    $('kpi-reply-sub').textContent = `${kpis.true_90d_low_star_count - kpis.unanswered_low_90d}/${kpis.true_90d_low_star_count} 1–2★ replied · ${kpis.unanswered_low_90d} open`;
 
     $('kpi-inv-risk').textContent = `${fmtNum(kpis.inventory_at_risk)} cars`;
-    $('kpi-inv-risk-sub').textContent = `${kpis.inventory_at_risk_share}% of ${fmtNum(meta.total_live_inventory)} live retail cars`;
+    $('kpi-inv-risk-sub').textContent = `${kpis.inventory_at_risk_share}% of ${fmtNum(meta.total_live_inventory)} cars in ${kpis.at_risk_hubs_count}/${meta.scored_hubs} hubs <75`;
 
-    const top1 = DATA.themes[0];
-    const top2 = DATA.themes[1];
+    const top1 = themes[0];
+    const top2 = themes[1];
     $('kpi-insight-note').innerHTML = `
-      <strong>Core Finding:</strong> Spinny’s national lifetime median looks strong at <strong>${kpis.median_lifetime_rating.toFixed(1)}★</strong>,
-      but mall/urban <strong>Car Hubs (${hub.hub_count})</strong> suffer <strong>${gapRatio}×</strong> the 1–2★ complaint rate of multi-acre
-      <strong>Spinny Parks (${park.hub_count})</strong> (<strong>${hub.low_star_share}%</strong> vs. <strong>${park.low_star_share}%</strong>; Mini Parks <strong>${mini.low_star_share}%</strong>).
-      <strong>${fmtNum(kpis.inventory_at_risk)} live cars (${kpis.inventory_at_risk_share}%)</strong> currently sit inside ${kpis.at_risk_hubs_count} At-Risk hubs — led by
-      <strong>${esc(top1?.label)}</strong> (${top1?.share_of_tagged}% of tagged complaints) and <strong>${esc(top2?.label)}</strong> (${top2?.share_of_tagged}%).
+      <strong>Executive Takeaway (n = ${fmtNum(meta.total_90d_reviews)} unbiased 90-day reviews across all ${meta.scored_hubs} hubs):</strong>
+      Spinny’s true newest-first 90-day 1–2★ rate is <strong>${kpis.true_90d_low_star_share}%</strong> (${kpis.true_90d_low_star_count}/${fmtNum(meta.total_90d_reviews)}, avg <strong>${kpis.true_90d_rating}★</strong>)
+      vs. <strong>Cars24 Hubs at ${cars24B.low_star_90d_share}%</strong> (n = ${fmtNum(cars24B.r90_reviews)}) and <strong>Maruti True Value at ${mtvB.low_star_90d_share}%</strong> (n = ${fmtNum(mtvB.r90_reviews)}).
+      <strong>${kpis.sliding_hubs_count} Spinny hubs are sliding</strong> (↓) vs. ${kpis.improving_hubs_count} improving (↑), with <strong>${fmtNum(kpis.inventory_at_risk)} live cars (${kpis.inventory_at_risk_share}%)</strong> sitting in ${kpis.at_risk_hubs_count} hubs scoring under 75 — led by
+      <strong>${esc(top1?.label)}</strong> (${top1?.share_90d}%, n = ${top1?.count_90d}) and <strong>${esc(top2?.label)}</strong> (${top2?.share_90d}%, n = ${top2?.count_90d}).
     `;
 
-    $('llm-badge').textContent = `Keywords + ${meta.llm_model}`;
+    // Inline Formula Panel
+    $('formula-weights-grid').innerHTML = formula.weights
+      .map(
+        (w) => `
+        <div class="formula-weight-card">
+          <strong>${esc(w.label)}</strong>
+          <div class="formula-weight-pts">${w.max} pts</div>
+          <div class="formula-weight-rule">${esc(w.rule)}</div>
+        </div>
+      `
+      )
+      .join('');
+    $('formula-why-text').innerHTML = `<strong>Why 75 is the At-Risk Cutoff:</strong> ${esc(formula.why_75)}`;
+
+    $('llm-badge').textContent = `Keywords + ${meta.llm_model} (n=${fmtNum(meta.llm_classified_reviews)})`;
     $('method-llm-model').textContent = meta.llm_model;
-    $('footer-snapshot').textContent = `Snapshot ${meta.snapshot_date} · ${meta.scored_hubs} hubs · ${fmtNum(meta.total_live_inventory)} live cars`;
+    $('footer-snapshot').textContent = `Snapshot ${meta.snapshot_date} · ${meta.scored_hubs} Spinny hubs (n=${fmtNum(meta.total_9m_reviews)} 9m rev) + ${peers.brands.length - 1} peers (n=${fmtNum(meta.total_peer_9m_reviews)})`;
   }
 
   function populateFilterSelects() {
@@ -150,12 +183,12 @@
     DATA.themes.forEach((t) => {
       const o1 = document.createElement('option');
       o1.value = t.id;
-      o1.textContent = `${t.label} (${t.count})`;
+      o1.textContent = `${t.short_label} (n=${t.count_90d})`;
       themeSel1.appendChild(o1);
 
       const o2 = document.createElement('option');
       o2.value = t.id;
-      o2.textContent = `${t.label} (${t.count})`;
+      o2.textContent = `${t.short_label} (n=${t.count_90d})`;
       themeSel2.appendChild(o2);
     });
   }
@@ -163,90 +196,92 @@
   function renderPrimaryCharts() {
     if (typeof Chart === 'undefined') return;
 
-    // 1. Format Friction Gap Chart
-    const fmts = DATA.format_breakdown;
-    const ctxFmt = $('chart-format-gap').getContext('2d');
-    if (charts.format) charts.format.destroy();
-    charts.format = new Chart(ctxFmt, {
-      type: 'bar',
+    // 1. 9-Month Direction Series: Spinny vs Cars24 vs True Value
+    const ms = DATA.monthly_series;
+    const allMonths = [...new Set([...ms.spinny, ...ms.cars24, ...ms.truevalue].map((x) => x.month))].sort();
+    const mapByM = (arr) => new Map(arr.map((x) => [x.month, x]));
+    const spM = mapByM(ms.spinny);
+    const c24M = mapByM(ms.cars24);
+    const tvM = mapByM(ms.truevalue);
+
+    const ctxDir = $('chart-monthly-direction').getContext('2d');
+    if (charts.monthlyDir) charts.monthlyDir.destroy();
+    charts.monthlyDir = new Chart(ctxDir, {
+      type: 'line',
       data: {
-        labels: fmts.map((f) => `${f.format}\n(${f.hub_count} hubs · ${fmtNum(f.inventory_count)} cars)`),
+        labels: allMonths,
         datasets: [
           {
-            label: 'Sampled 1–2★ Share (%)',
-            data: fmts.map((f) => f.low_star_share),
-            backgroundColor: fmts.map((f) => (f.format === 'Car Hub' ? '#ed264f' : '#9b5de5')),
-            borderRadius: 6,
-            yAxisID: 'y',
-            maxBarThickness: 46,
+            label: 'Spinny Hubs (67)',
+            data: allMonths.map((m) => spM.get(m)?.low_star_share ?? null),
+            borderColor: '#ed264f',
+            backgroundColor: 'rgba(237, 38, 79, 0.08)',
+            borderWidth: 2.8,
+            pointRadius: 3.5,
+            tension: 0.25,
+            fill: true,
           },
           {
-            label: 'Median Health Score (0–100)',
-            data: fmts.map((f) => f.median_health),
-            backgroundColor: '#2e054e',
-            borderRadius: 6,
-            yAxisID: 'y1',
-            maxBarThickness: 46,
+            label: 'Cars24 Hubs (25)',
+            data: allMonths.map((m) => c24M.get(m)?.low_star_share ?? null),
+            borderColor: '#2e054e',
+            borderWidth: 2.2,
+            borderDash: [5, 4],
+            pointRadius: 3,
+            tension: 0.25,
+          },
+          {
+            label: 'Maruti True Value (15)',
+            data: allMonths.map((m) => tvM.get(m)?.low_star_share ?? null),
+            borderColor: '#0284c7',
+            borderWidth: 2,
+            pointRadius: 3,
+            tension: 0.25,
           },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        spanGaps: true,
         plugins: {
           legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11.5 } } },
           tooltip: {
             callbacks: {
-              label: (ctx) =>
-                ctx.datasetIndex === 0
-                  ? ` 1–2★ Share: ${ctx.parsed.y}%`
-                  : ` Median Health: ${ctx.parsed.y} / 100`,
+              label: (ctx) => {
+                const m = allMonths[ctx.dataIndex];
+                const src = ctx.datasetIndex === 0 ? spM : ctx.datasetIndex === 1 ? c24M : tvM;
+                const pt = src.get(m);
+                return pt ? ` ${ctx.dataset.label}: ${pt.low_star_share}% (${pt.low_star}/${pt.total}, n=${pt.total})` : '';
+              },
             },
           },
         },
         scales: {
-          x: {
-            grid: { display: false },
-            ticks: {
-              font: { size: 11 },
-              callback: function (val) {
-                return this.getLabelForValue(val).split('\n');
-              },
-            },
-          },
+          x: { grid: { display: false }, ticks: { font: { size: 11 } } },
           y: {
-            position: 'left',
             beginAtZero: true,
-            max: 35,
             title: { display: true, text: '1–2★ Share (%)', font: { size: 11 } },
             ticks: { callback: (v) => `${v}%`, font: { size: 11 } },
             grid: { color: '#efeaf5' },
-          },
-          y1: {
-            position: 'right',
-            beginAtZero: true,
-            max: 100,
-            title: { display: true, text: 'Health Score', font: { size: 11 } },
-            grid: { drawOnChartArea: false },
-            ticks: { font: { size: 11 } },
           },
         },
       },
     });
 
-    // 2. Themes Horizontal Bar Chart (clickable to filter)
+    // 2. 90-Day Complaint Themes (clickable to filter)
     const themes = DATA.themes;
     const ctxThemes = $('chart-themes').getContext('2d');
     if (charts.themes) charts.themes.destroy();
     charts.themes = new Chart(ctxThemes, {
       type: 'bar',
       data: {
-        labels: themes.map((t) => t.short_label),
+        labels: themes.map((t) => `${t.short_label} (n=${t.count_90d})`),
         datasets: [
           {
-            label: '1–3★ Complaint Mentions',
-            data: themes.map((t) => t.count),
-            backgroundColor: themes.map((t, i) => (i === 0 ? '#ed264f' : i === 1 ? '#6300a3' : '#9c6ade')),
+            label: 'Spinny 90d 1–3★ Mentions',
+            data: themes.map((t) => t.count_90d),
+            backgroundColor: themes.map((_t, i) => (i === 0 ? '#ed264f' : i === 1 ? '#6300a3' : '#9c6ade')),
             borderRadius: 5,
             maxBarThickness: 22,
           },
@@ -258,8 +293,7 @@
         maintainAspectRatio: false,
         onClick: (_evt, elements) => {
           if (!elements.length) return;
-          const idx = elements[0].index;
-          const tid = themes[idx]?.id;
+          const tid = themes[elements[0].index]?.id;
           if (!tid) return;
           state.theme = state.theme === tid ? '' : tid;
           $('filter-theme').value = state.theme;
@@ -272,14 +306,14 @@
             callbacks: {
               label: (ctx) => {
                 const t = themes[ctx.dataIndex];
-                return ` ${t.count} mentions (${t.share_of_tagged}% of tagged 1–3★ complaints)`;
+                return ` Spinny 90d: ${t.count_90d} mentions (${t.share_90d}% of tagged) · Cars24 9m share: ${t.cars24_share_9m}%`;
               },
             },
           },
         },
         scales: {
           x: { beginAtZero: true, grid: { color: '#efeaf5' }, ticks: { font: { size: 11 } } },
-          y: { grid: { display: false }, ticks: { font: { size: 11.5, weight: '600' } } },
+          y: { grid: { display: false }, ticks: { font: { size: 11, weight: '600' } } },
         },
       },
     });
@@ -290,8 +324,9 @@
     return DATA.hubs.filter((h) => {
       if (state.metro && h.metro !== state.metro) return false;
       if (state.format && h.hub_format !== state.format) return false;
+      if (state.direction && h.direction !== state.direction) return false;
       if (state.band && h.health_band !== state.band) return false;
-      if (state.theme && !(h.top_theme === state.theme || (h.themes && h.themes[state.theme] > 0))) return false;
+      if (state.theme && !(h.top_theme === state.theme || (h.themes_90d && h.themes_90d[state.theme] > 0))) return false;
       if (q) {
         const hay = `${h.name} ${h.city} ${h.metro} ${h.state} ${h.locality || ''} ${h.address || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -325,7 +360,7 @@
     const tbody = $('hubs-tbody');
 
     if (!pageRows.length) {
-      tbody.innerHTML = '<tr><td colspan="9"><div class="empty-state">No Spinny hubs match the active filters.</div></td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10"><div class="empty-state">No Spinny hubs match the active filters.</div></td></tr>';
     } else {
       tbody.innerHTML = pageRows
         .map(
@@ -335,41 +370,152 @@
               <div class="hub-name">${esc(h.name)}</div>
               <div class="hub-meta">
                 <span>${esc(h.city)}, ${esc(h.state)}</span>
-                ${h.is_ramp_hub ? '<span class="pill pill-neutral" style="padding:0 6px;font-size:10px;">Ramp Hub</span>' : ''}
+                ${h.is_ramp_hub ? '<span class="indicative-badge">Ramp ≤60 rev</span>' : ''}
                 ${h.maps_url ? `<a class="hub-link" href="${esc(h.maps_url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Maps ↗</a>` : ''}
               </div>
             </td>
             <td>${formatPill(h.hub_format)}</td>
             <td class="num mono">${fmtNum(h.inventory_count)}</td>
             <td class="num">${bandPill(h.health_score)}</td>
-            <td class="num mono"><strong>${fmtStar(h.rating)}</strong></td>
-            <td class="num mono">${fmtStar(h.sample_mean)}</td>
-            <td class="num mono ${h.low_star_share >= 40 ? 'text-danger' : ''}">${fmtPct(h.low_star_share)}</td>
+            <td>${directionPill(h)}</td>
+            <td class="num mono">${fmtStar(h.rating)} <span style="font-size:10.5px;color:var(--text-subtle);">(${fmtNum(h.review_count)})</span></td>
+            <td class="num mono"><strong>${fmtStar(h.r90_mean)}</strong> <span style="font-size:10.5px;color:var(--text-subtle);">(n=${h.r90_count})</span></td>
+            <td class="num mono ${h.low_star_share >= 15 ? 'text-danger' : ''}">${fmtPct(h.low_star_share)} <span style="font-size:10.5px;color:var(--text-subtle);">(${h.low_star_count})</span></td>
+            <td class="num mono">${h.owner_reply_rate_low == null ? '<span class="delta-flat">No 1–2★</span>' : `<span class="${h.unanswered_low_count > 0 ? 'text-danger' : 'text-strong'}">${h.owner_reply_rate_low}%</span>`}</td>
             <td>${themePill(h.top_theme)}</td>
-            <td class="num mono">${fmtNum(h.review_count)}</td>
           </tr>
         `
         )
         .join('');
     }
 
-    $('pagination-info').textContent = total
-      ? `Showing ${start + 1}–${Math.min(start + state.pageSize, total)} of ${total} hubs`
-      : 'Showing 0 hubs';
+    $('pagination-info').textContent = total ? `Showing ${start + 1}–${Math.min(start + state.pageSize, total)} of ${total} hubs` : 'Showing 0 hubs';
     $('page-indicator').textContent = `${state.page} / ${totalPages}`;
     $('btn-prev-page').disabled = state.page <= 1;
     $('btn-next-page').disabled = state.page >= totalPages;
 
-    // Update sort indicators
     document.querySelectorAll('#hubs-table th.sortable').forEach((th) => {
       th.classList.remove('sorted-asc', 'sorted-desc');
-      if (th.dataset.sort === state.sortKey) {
-        th.classList.add(state.sortDir === 'asc' ? 'sorted-asc' : 'sorted-desc');
-      }
+      if (th.dataset.sort === state.sortKey) th.classList.add(state.sortDir === 'asc' ? 'sorted-asc' : 'sorted-desc');
     });
   }
 
+  function renderPeers() {
+    const brands = DATA.peers.brands;
+    const sp = brands.find((b) => b.brand === 'spinny') || {};
+    const c24 = brands.find((b) => b.brand === 'cars24') || {};
+    const mtv = brands.find((b) => b.brand === 'truevalue') || {};
+    const cdk = brands.find((b) => b.brand === 'cardekho') || {};
+
+    const h2h = DATA.peers.head_to_head_metros || [];
+    const worstMetro = h2h[0];
+    const gapVsC24 = sp.low_star_90d_share != null && c24.low_star_90d_share != null ? round1(sp.low_star_90d_share - c24.low_star_90d_share) : null;
+    const gapSentence =
+      gapVsC24 != null
+        ? gapVsC24 > 0
+          ? `Spinny’s unbiased 90-day 1–2★ share (${sp.low_star_90d_share}%, n=${fmtNum(sp.r90_reviews)}) runs <strong>+${gapVsC24} percentage points higher than Cars24 Retail Hubs</strong> (${c24.low_star_90d_share}%, n=${fmtNum(c24.r90_reviews)}) and compares to Maruti True Value at ${mtv.low_star_90d_share}% (n=${fmtNum(mtv.r90_reviews)}).`
+          : `Spinny’s unbiased 90-day 1–2★ share (${sp.low_star_90d_share}%, n=${fmtNum(sp.r90_reviews)}) beats Cars24 Retail Hubs (${c24.low_star_90d_share}%, n=${fmtNum(c24.r90_reviews)}) by <strong>${Math.abs(gapVsC24)}pp</strong> overall — while Maruti True Value sits at ${mtv.low_star_90d_share}% (n=${fmtNum(mtv.r90_reviews)}).`
+        : '';
+
+    $('peer-verdict-text').innerHTML = `
+      ${gapSentence}
+      ${
+        worstMetro && worstMetro.gap_pp > 0
+          ? ` Sharpest metro deficit vs. Cars24: <strong>${esc(worstMetro.metro)}</strong> (Spinny ${worstMetro.spinny_low_share}% vs. Cars24 ${worstMetro.cars24_low_share}%, <strong>+${worstMetro.gap_pp}pp</strong>).`
+          : ''
+      }
+    `;
+
+    $('peer-brands-tbody').innerHTML = brands
+      .map(
+        (b) => `
+        <tr style="${b.brand === 'spinny' ? 'background:#faf5ff;font-weight:600;' : ''}">
+          <td>
+            <div><strong>${esc(b.brand_name)}</strong> ${b.is_indicative ? '<span class="indicative-badge">Indicative · low n</span>' : ''}</div>
+            <div class="hub-meta">${b.metros_covered} metros · ${fmtNum(b.lifetime_reviews_total)} lifetime reviews</div>
+          </td>
+          <td class="num mono">${b.hub_count}</td>
+          <td class="num mono">${fmtNum(b.r90_reviews)}</td>
+          <td class="num mono">${fmtNum(b.total_9m_reviews)}</td>
+          <td class="num mono"><strong>${fmtStar(b.r90_avg_rating)}</strong></td>
+          <td class="num mono ${b.low_star_90d_share >= 12 ? 'text-danger' : ''}">${fmtPct(b.low_star_90d_share)} <span style="font-size:10.5px;color:var(--text-subtle);">(${b.low_star_90d_count})</span></td>
+          <td class="num mono">${b.direction_rating_delta == null ? '—' : `<span class="${b.direction_rating_delta <= -0.1 ? 'delta-neg' : b.direction_rating_delta >= 0.1 ? 'delta-pos' : 'delta-flat'}">${b.direction_rating_delta >= 0 ? '+' : ''}${b.direction_rating_delta.toFixed(2)}★</span>`}</td>
+          <td class="num mono">${b.owner_reply_rate_low_90d == null ? '—' : fmtPct(b.owner_reply_rate_low_90d)}</td>
+          <td class="num">${bandPill(b.median_health)}</td>
+          <td class="num mono">${b.at_risk_hubs}/${b.hub_count} (${b.at_risk_share}%)</td>
+        </tr>
+      `
+      )
+      .join('');
+
+    $('peer-cardekho-note').innerHTML = `<strong>Note on CarDekho:</strong> ${esc(cdk.note || '')}`;
+
+    $('peer-h2h-tbody').innerHTML = h2h
+      .map(
+        (m) => `
+        <tr>
+          <td><strong>${esc(m.metro)}</strong></td>
+          <td class="num mono">${fmtPct(m.spinny_low_share)} <span style="font-size:10.5px;color:var(--text-subtle);">(n=${m.spinny_r90})</span></td>
+          <td class="num mono">${fmtPct(m.cars24_low_share)} <span style="font-size:10.5px;color:var(--text-subtle);">(n=${m.cars24_r90})</span></td>
+          <td class="num mono ${m.gap_pp > 0 ? 'delta-neg' : m.gap_pp < 0 ? 'delta-pos' : 'delta-flat'}">${m.gap_pp > 0 ? '+' : ''}${m.gap_pp}pp</td>
+          <td class="num mono">${m.spinny_health} vs ${m.cars24_health}</td>
+        </tr>
+      `
+      )
+      .join('');
+
+    if (typeof Chart !== 'undefined') {
+      const themes = DATA.themes;
+      const ctx = $('chart-peer-themes').getContext('2d');
+      if (charts.peerThemes) charts.peerThemes.destroy();
+      charts.peerThemes = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: themes.map((t) => t.short_label),
+          datasets: [
+            { label: `Spinny (n=${sp.tagged_complaints_9m})`, data: themes.map((t) => t.share_9m), backgroundColor: '#ed264f', borderRadius: 4 },
+            { label: `Cars24 (n=${c24.tagged_complaints_9m})`, data: themes.map((t) => t.cars24_share_9m), backgroundColor: '#2e054e', borderRadius: 4 },
+            { label: `True Value (n=${mtv.tagged_complaints_9m})`, data: themes.map((t) => t.truevalue_share_9m), backgroundColor: '#0284c7', borderRadius: 4 },
+          ],
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11 } } },
+            tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${ctx.parsed.x}% of tagged 1–3★` } },
+          },
+          scales: {
+            x: { beginAtZero: true, ticks: { callback: (v) => `${v}%`, font: { size: 11 } }, grid: { color: '#efeaf5' } },
+            y: { grid: { display: false }, ticks: { font: { size: 11, weight: '600' } } },
+          },
+        },
+      });
+    }
+  }
+
+  function round1(n) {
+    return Math.round(n * 10) / 10;
+  }
+
   function renderWatchlist() {
+    // Most Improved Strip
+    const imp = DATA.most_improved || [];
+    if (imp.length) {
+      $('improved-strip-card').style.display = 'block';
+      $('improved-grid').innerHTML = imp
+        .map(
+          (h) => `
+          <div class="improved-card" data-open-hub="${esc(h.code)}">
+            <div class="improved-card-name">${esc(h.name)}</div>
+            <div class="improved-card-meta mono">↑ +${h.dir_delta.toFixed(2)}★ · 90d ${fmtStar(h.r90_mean)} (n=${h.r90_count}) · ${h.low_star_share}% 1–2★</div>
+          </div>
+        `
+        )
+        .join('');
+    }
+
     const q = state.watchSearch.trim().toLowerCase();
     const list = DATA.priority_watchlist.filter((h) => {
       if (state.watchFormat && h.hub_format !== state.watchFormat) return false;
@@ -380,7 +526,7 @@
 
     const grid = $('watchlist-grid');
     if (!list.length) {
-      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">No Priority Watchlist hubs match the current filter.</div>';
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">No Priority Watchlist hubs match the active filter.</div>';
       return;
     }
 
@@ -393,7 +539,7 @@
               <span class="falling-rank mono">#${idx + 1}</span>
               <div>
                 <h3 class="falling-title">${esc(h.name)}</h3>
-                <div class="falling-loc">${esc(h.city)}, ${esc(h.state)} · ${formatPill(h.hub_format)}</div>
+                <div class="falling-loc">${esc(h.city)}, ${esc(h.state)} · ${formatPill(h.hub_format)} · ${directionPill(h)}</div>
               </div>
             </div>
             <div>${bandPill(h.health_score)}</div>
@@ -401,10 +547,18 @@
 
           <div class="falling-metrics">
             <span><strong>Live Stock:</strong> <span class="mono">${fmtNum(h.inventory_count)} cars</span></span>
-            <span><strong>Lifetime:</strong> <span class="mono">${fmtStar(h.rating)} (${fmtNum(h.review_count)})</span></span>
-            <span><strong>Sample:</strong> <span class="mono text-danger">${fmtStar(h.sample_mean)} (${h.low_star_share}% 1–2★)</span></span>
+            <span><strong>90d ★:</strong> <span class="mono text-danger">${fmtStar(h.r90_mean)} (n=${h.r90_count})</span></span>
+            <span><strong>90d 1–2★:</strong> <span class="mono text-danger">${h.low_star_share}% (${h.low_star_count}/${h.r90_count})</span></span>
+            <span><strong>Reply:</strong> <span class="mono">${h.owner_reply_rate_low != null ? h.owner_reply_rate_low + '%' : '—'}</span></span>
             <span>${themePill(h.top_theme)}</span>
-            ${h.maps_url ? `<a class="hub-link" style="margin-left:auto;" href="${esc(h.maps_url)}" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>` : ''}
+            ${h.maps_url ? `<a class="hub-link" style="margin-left:auto;" href="${esc(h.maps_url)}" target="_blank" rel="noopener noreferrer">Maps ↗</a>` : ''}
+          </div>
+
+          <div class="score-math-grid">
+            <div class="score-math-cell"><div class="score-math-lbl">Lifetime (35)</div><div class="score-math-val">${h.score_breakdown.rating_pts}</div></div>
+            <div class="score-math-cell"><div class="score-math-lbl">Trend (30)</div><div class="score-math-val">${h.score_breakdown.trend_pts}</div></div>
+            <div class="score-math-cell"><div class="score-math-lbl">1–2★ (25)</div><div class="score-math-val">${h.score_breakdown.low_star_pts}</div></div>
+            <div class="score-math-cell"><div class="score-math-lbl">Depth (10)</div><div class="score-math-val">${h.score_breakdown.volume_pts}</div></div>
           </div>
 
           ${
@@ -419,8 +573,8 @@
                 (qt) => `
               <div class="quote-box">
                 <div class="quote-meta">
-                  <span><strong class="text-danger">${qt.rating}★</strong> · ${roleBadge(qt.role)} · <span class="mono">${esc(qt.date || 'Recent')}</span></span>
-                  <span>${(qt.themes || []).slice(0, 2).map((tid) => esc(themeLabel(tid, true))).join(' · ')}</span>
+                  <span><strong class="text-danger">${qt.rating}★</strong> · ${roleBadge(qt.role)} · <span class="mono">${esc(qt.date || '')}</span></span>
+                  <span>${qt.has_owner_response ? '<span class="reply-pill-yes">Replied</span>' : '<span class="reply-pill-no">Unanswered</span>'}</span>
                 </div>
                 <p class="quote-text">“${esc(qt.text)}”</p>
               </div>
@@ -435,7 +589,6 @@
   }
 
   function renderFormatsAndMetros() {
-    // 1. Format Cards
     $('format-cards-grid').innerHTML = DATA.format_breakdown
       .map(
         (f) => `
@@ -446,16 +599,16 @@
           </div>
           <div class="format-stats-row">
             <div class="format-stat">
-              <span class="format-stat-label">1–2★ Share</span>
-              <span class="format-stat-val mono ${f.low_star_share >= 20 ? 'text-danger' : 'text-strong'}">${fmtPct(f.low_star_share)}</span>
+              <span class="format-stat-label">90d 1–2★ (n=${fmtNum(f.r90_reviews)})</span>
+              <span class="format-stat-val mono ${f.low_star_share >= 12 ? 'text-danger' : 'text-strong'}">${fmtPct(f.low_star_share)}</span>
             </div>
             <div class="format-stat">
               <span class="format-stat-label">Med Health</span>
               <span class="format-stat-val mono">${f.median_health}</span>
             </div>
             <div class="format-stat">
-              <span class="format-stat-label">Lifetime ★</span>
-              <span class="format-stat-val mono">${f.median_lifetime_rating.toFixed(1)}★</span>
+              <span class="format-stat-label">90d Avg ★</span>
+              <span class="format-stat-val mono">${fmtStar(f.avg_90d_rating)}</span>
             </div>
           </div>
           ${distBarHtml(f.buckets)}
@@ -464,6 +617,7 @@
             <span>Watch: <strong>${f.buckets.watch}</strong></span>
             <span>Healthy: <strong>${f.buckets.healthy}</strong></span>
             <span>Strong: <strong>${f.buckets.strong}</strong></span>
+            <span>· Sliding: <strong>${f.directions.sliding}↓</strong></span>
           </div>
           <div style="margin-top:10px;font-size:12px;color:var(--text-subtle);display:flex;align-items:center;justify-content:space-between;gap:8px;">
             <span>Top Theme: ${themePill(f.top_theme)}</span>
@@ -474,18 +628,17 @@
       )
       .join('');
 
-    // 2. Journey Split Cards
     $('journey-cards').innerHTML = DATA.journey_split
       .map(
         (j) => `
         <div class="journey-row">
           <div class="journey-row-top">
-            <span class="journey-title">${esc(j.label)}</span>
-            <span class="chip mono">${j.total_reviews} reviews (${j.share_of_reviews}%)</span>
+            <span class="journey-title">${esc(j.label)} ${j.is_indicative ? '<span class="indicative-badge">Indicative · low n</span>' : ''}</span>
+            <span class="chip mono">${j.share_of_all_low_star}% of all 1–2★ (n=${j.complaint_low_n})</span>
           </div>
           <div class="journey-metrics">
-            <span>Avg Rating: <strong class="mono">${fmtStar(j.avg_rating)}</strong></span>
-            <span>1–2★ Rate: <strong class="mono ${j.low_star_share >= 30 ? 'text-danger' : 'text-strong'}">${fmtPct(j.low_star_share)}</strong> (${j.low_star_count} low-star)</span>
+            <span>Explicit Keyword Cohort: <strong class="mono">n = ${fmtNum(j.total_reviews)}</strong> (${j.share_of_reviews}% of 90d)</span>
+            <span>Cohort 1–2★: <strong class="mono ${j.low_star_share >= 15 ? 'text-danger' : 'text-strong'}">${fmtPct(j.low_star_share)}</strong> (${j.low_star_count}/${j.total_reviews})</span>
             <span>#1 Driver: ${themePill(j.top_theme)}</span>
           </div>
         </div>
@@ -493,7 +646,6 @@
       )
       .join('');
 
-    // 3. Top Metros Stacked Chart
     if (typeof Chart !== 'undefined') {
       const topMetros = DATA.metros.slice(0, 9);
       const ctx = $('chart-metro-bands').getContext('2d');
@@ -535,9 +687,10 @@
           <td>${esc(m.state)}</td>
           <td class="num mono">${m.hub_count}</td>
           <td class="num mono">${fmtNum(m.inventory_count)}</td>
-          <td class="num mono">${fmtStar(m.median_lifetime_rating)}</td>
+          <td class="num mono">${fmtNum(m.r90_reviews)}</td>
+          <td class="num mono">${fmtStar(m.avg_90d_rating)}</td>
+          <td class="num mono ${m.low_star_share >= 15 ? 'text-danger' : ''}">${fmtPct(m.low_star_share)} (${m.low_star_count})</td>
           <td class="num">${bandPill(m.median_health)}</td>
-          <td class="num mono ${m.low_star_share >= 30 ? 'text-danger' : ''}">${fmtPct(m.low_star_share)}</td>
           <td>${distBarHtml(m.buckets)}</td>
           <td>${themePill(m.top_theme)}</td>
         </tr>
@@ -546,174 +699,26 @@
       .join('');
   }
 
-  function renderAudit90() {
-    const audit = DATA.expansion_90d_audit;
-    const am = audit.meta;
-    $('audit90-window').textContent = `${am.cutoff_date} to ${DATA.meta.snapshot_date}`;
-
-    $('audit90-stats').innerHTML = `
-      <div class="mini-stat"><span class="mini-stat-label">90d Newest Rev</span><span class="mini-stat-val mono">${am.total_reviews}</span></div>
-      <div class="mini-stat"><span class="mini-stat-label">True 90d ★</span><span class="mini-stat-val mono">${am.avg_90d_rating}★</span></div>
-      <div class="mini-stat"><span class="mini-stat-label">True 1–2★ Share</span><span class="mini-stat-val mono text-danger">${am.low_star_share}%</span></div>
-      <div class="mini-stat"><span class="mini-stat-label">1–2★ Reply Rate</span><span class="mini-stat-val mono text-strong">${am.owner_reply_rate_low}%</span></div>
-    `;
-
-    // Table
-    $('audit90-tbody').innerHTML = audit.hubs
-      .map(
-        (h) => `
-        <tr class="clickable-row" data-hub-code="${esc(h.code)}">
-          <td>
-            <div class="hub-name">${esc(h.name)}</div>
-            <div class="hub-meta"><span>${esc(h.city)}, ${esc(h.state)}</span></div>
-          </td>
-          <td>${formatPill(h.hub_format)}</td>
-          <td class="num mono">${fmtNum(h.inventory_count)}</td>
-          <td class="num mono">${fmtStar(h.lifetime_rating)}</td>
-          <td class="num mono"><strong>${fmtStar(h.r90_mean)}</strong></td>
-          <td class="num">${deltaBadge(h.delta_90d)}</td>
-          <td class="num mono">${h.r90_count}</td>
-          <td class="num mono ${h.low_star_share >= 15 ? 'text-danger' : ''}">${fmtPct(h.low_star_share)} (${h.low_star_count})</td>
-          <td class="num mono">
-            ${
-              h.owner_reply_rate_low == null
-                ? '<span class="delta-flat">No 1–2★</span>'
-                : h.unanswered_low_count > 0
-                  ? `<span class="text-danger">${h.owner_reply_rate_low}% (${h.unanswered_low_count} open)</span>`
-                  : `<span class="text-strong">100%</span>`
-            }
-          </td>
-          <td>${themePill(h.top_theme)}</td>
-        </tr>
-      `
-      )
-      .join('');
-
-    // Quote cards for audited hubs with 1-3★ quotes
-    const hubsWithQuotes = audit.hubs.filter((h) => (h.quotes || []).length > 0);
-    $('audit90-quotes-grid').innerHTML = hubsWithQuotes
-      .map(
-        (h) => `
-        <article class="falling-card falling-card-plum">
-          <div class="falling-head">
-            <div>
-              <h3 class="falling-title">${esc(h.name)}</h3>
-              <div class="falling-loc">${esc(h.city)}, ${esc(h.state)} · ${formatPill(h.hub_format)} · <span class="mono">${fmtNum(h.inventory_count)} cars</span></div>
-            </div>
-            <span class="chip mono">${h.r90_count} newest 90d rev · ${h.low_star_share}% 1–2★</span>
-          </div>
-          <div class="quotes-list">
-            ${h.quotes
-              .map(
-                (q) => `
-              <div class="quote-box">
-                <div class="quote-meta">
-                  <span><strong class="text-danger">${q.rating}★</strong> · ${roleBadge(q.role)} · <span class="mono">${esc(q.date || '')}</span></span>
-                  <span>${q.has_owner_response ? '<span class="reply-pill-yes">Spinny Replied</span>' : '<span class="reply-pill-no">Unanswered</span>'}</span>
-                </div>
-                <p class="quote-text">“${esc(q.text)}”</p>
-              </div>
-            `
-              )
-              .join('')}
-          </div>
-        </article>
-      `
-      )
-      .join('');
-
-    // Charts (draw lazily when tab is active or immediately)
-    if (typeof Chart !== 'undefined') {
-      const wks = audit.weekly_series;
-      const ctxW = $('chart-audit90-weekly').getContext('2d');
-      if (charts.auditWeekly) charts.auditWeekly.destroy();
-      charts.auditWeekly = new Chart(ctxW, {
-        data: {
-          labels: wks.map((w) => w.week.slice(5)),
-          datasets: [
-            {
-              type: 'line',
-              label: '1–2★ Share (%)',
-              data: wks.map((w) => w.low_star_share),
-              borderColor: '#ed264f',
-              backgroundColor: 'rgba(237, 38, 79, 0.12)',
-              borderWidth: 2.5,
-              tension: 0.25,
-              fill: true,
-              yAxisID: 'y',
-            },
-            {
-              type: 'bar',
-              label: 'Weekly Reviews',
-              data: wks.map((w) => w.total),
-              backgroundColor: 'rgba(46, 5, 78, 0.22)',
-              borderRadius: 4,
-              yAxisID: 'y1',
-              maxBarThickness: 28,
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
-          scales: {
-            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
-            y: { beginAtZero: true, title: { display: true, text: '1–2★ Share (%)', font: { size: 11 } }, ticks: { callback: (v) => `${v}%` }, grid: { color: '#efeaf5' } },
-            y1: { position: 'right', beginAtZero: true, title: { display: true, text: 'Reviews', font: { size: 11 } }, grid: { drawOnChartArea: false } },
-          },
-        },
-      });
-
-      const aThemes = [...DATA.themes].sort((a, b) => b.apify_90d_count - a.apify_90d_count);
-      const ctxT = $('chart-audit90-themes').getContext('2d');
-      if (charts.auditThemes) charts.auditThemes.destroy();
-      charts.auditThemes = new Chart(ctxT, {
-        type: 'bar',
-        data: {
-          labels: aThemes.map((t) => t.short_label),
-          datasets: [
-            {
-              label: '90d 1–3★ Mentions',
-              data: aThemes.map((t) => t.apify_90d_count),
-              backgroundColor: '#6300a3',
-              borderRadius: 5,
-              maxBarThickness: 22,
-            },
-          ],
-        },
-        options: {
-          indexAxis: 'y',
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { beginAtZero: true, ticks: { stepSize: 2 }, grid: { color: '#efeaf5' } },
-            y: { grid: { display: false }, ticks: { font: { size: 11.5, weight: '600' } } },
-          },
-        },
-      });
-    }
-  }
-
   function renderMethodology() {
     const m = DATA.meta;
-    const am = DATA.expansion_90d_audit.meta;
+    const f = DATA.formula;
     $('method-scope-list').innerHTML = `
-      <li><strong>Official Spinny Directory:</strong> <strong>${m.official_hubs_listed}</strong> active hubs across <strong>${m.distinct_cities}</strong> cities (<strong>${m.distinct_metros}</strong> metros, <strong>${m.distinct_states}</strong> states), holding <strong>${fmtNum(m.total_live_inventory)}</strong> live cars (plus 33 cars at 1 brand-new 0-review Indore hub).</li>
-      <li><strong>Google Places Matching:</strong> <strong>68/68 (100%)</strong> matched within 3 km of Spinny’s official hub coordinates (0 duplicate Place IDs, <strong>${fmtNum(m.total_lifetime_reviews)}</strong> combined lifetime Google reviews).</li>
-      <li><strong>Layer 1 Sample Size:</strong> <strong>${m.total_sampled_reviews}</strong> live Google Places reviews across all <strong>${m.scored_hubs}</strong> reviewed hubs (<strong>${m.sampled_within_90d}</strong> posted within the last 90 days).</li>
-      <li><strong>Layer 2 Unbiased 90d Audit:</strong> <strong>${am.total_reviews}</strong> consecutive newest-first reviews across <strong>${am.hubs_covered}</strong> expansion &amp; Tier-2 hubs (<strong>${am.cutoff_date} → ${m.snapshot_date}</strong>, 0 hubs capped).</li>
-      <li><strong>LLM Tagging Coverage:</strong> <strong>${m.llm_classified_reviews}</strong> 1–3★ text reviews classified via <code>${esc(m.llm_model)}</code> + deterministic keyword rules.</li>
+      <li><strong>Official Spinny Directory:</strong> <strong>${m.official_hubs_listed}</strong> active hubs across <strong>${m.distinct_cities}</strong> cities (<strong>${m.distinct_metros}</strong> metros, <strong>${m.distinct_states}</strong> states). <strong>${m.scored_hubs} scored hubs hold ${fmtNum(m.total_live_inventory)} live cars</strong> (+${m.excluded_inventory} cars at ${m.excluded_zero_review_hubs} unreviewed Indore hub = ${fmtNum(m.total_listed_inventory)} listed).</li>
+      <li><strong>Spinny 9-Month Unbiased Census:</strong> <strong>${fmtNum(m.total_9m_reviews)}</strong> chronological newest-first reviews (<code>${m.cutoff_date} → ${m.snapshot_date}</code>, cap ${m.max_reviews_per_hub_cap}/hub; ${m.hubs_at_review_cap} high-volume hubs hit cap). Includes <strong>${fmtNum(m.total_90d_reviews)}</strong> recent 90-day reviews and <strong>${fmtNum(m.total_prior_6m_reviews)}</strong> prior 6-month reviews.</li>
+      <li><strong>Peer Benchmark Pull (Identical Window):</strong> <strong>${fmtNum(m.total_peer_9m_reviews)}</strong> chronological newest-first reviews across 25 Cars24 Retail Hubs, 15 Maruti True Value showrooms, and 4 remaining CarDekho retail stores.</li>
+      <li><strong>LLM Classification Coverage:</strong> <strong>${fmtNum(m.llm_classified_reviews)}</strong> 1–3★ text reviews classified via <code>${esc(m.llm_model)}</code> + deterministic keyword rules.</li>
     `;
+
+    $('method-formula-list').innerHTML = [
+      ...f.weights.map((w) => `<li><strong>${esc(w.label)} (${w.max} pts):</strong> ${esc(w.rule)}</li>`),
+      `<li><strong>Why 75 Is the Cutoff Line:</strong> ${esc(f.why_75)}</li>`,
+      `<li><strong>Bands:</strong> <span class="pill pill-critical">Critical &lt;55</span> <span class="pill pill-watch">Watch 55–74</span> <span class="pill pill-healthy">Healthy 75–87</span> <span class="pill pill-strong">Strong 88+</span></li>`,
+    ].join('');
 
     if (DATA.excluded_hubs && DATA.excluded_hubs.length > 0) {
       $('excluded-hubs-card').style.display = 'block';
       $('excluded-hubs-list').innerHTML = DATA.excluded_hubs
-        .map(
-          (e) =>
-            `<li><strong>${esc(e.name)}</strong> (${esc(e.city)}, ${esc(e.state)} · ${esc(e.hub_format)} · ${fmtNum(e.inventory_count)} live cars) — ${esc(e.reason)}</li>`
-        )
+        .map((e) => `<li><strong>${esc(e.name)}</strong> (${esc(e.city)}, ${esc(e.state)} · ${esc(e.hub_format)} · ${fmtNum(e.inventory_count)} live cars) — ${esc(e.reason)}</li>`)
         .join('');
     }
   }
@@ -722,56 +727,56 @@
     const h = DATA.hubs.find((x) => x.code === hubCode);
     if (!h) return;
 
-    $('drawer-badges').innerHTML = `${bandPill(h.health_score)} ${formatPill(h.hub_format)} ${h.is_ramp_hub ? '<span class="pill pill-neutral">Ramp-Up Hub (≤60 rev)</span>' : ''}`;
+    $('drawer-badges').innerHTML = `${bandPill(h.health_score)} ${formatPill(h.hub_format)} ${directionPill(h)}`;
     $('drawer-title').textContent = h.name;
     $('drawer-sub').textContent = `${h.city}, ${h.state} · ${h.address || ''}`;
 
-    const themeEntries = Object.entries(h.themes || {}).sort((a, b) => b[1] - a[1]);
-    const apifyMatch = DATA.expansion_90d_audit.hubs.find((x) => x.code === h.code);
+    const themeEntries = Object.entries(h.themes_90d || {}).sort((a, b) => b[1] - a[1]);
+    const b = h.score_breakdown;
 
     $('drawer-body').innerHTML = `
       <div class="drawer-kpis">
         <div class="drawer-kpi">
-          <div class="drawer-kpi-label">Lifetime Google Rating</div>
-          <div class="drawer-kpi-val mono">${fmtStar(h.rating)} <span style="font-size:12px;font-weight:500;color:var(--text-subtle);">(${fmtNum(h.review_count)} rev)</span></div>
+          <div class="drawer-kpi-label">True 90d Rating</div>
+          <div class="drawer-kpi-val mono">${fmtStar(h.r90_mean)} <span style="font-size:12px;font-weight:500;color:var(--text-subtle);">(n=${h.r90_count})</span></div>
+        </div>
+        <div class="drawer-kpi">
+          <div class="drawer-kpi-label">Prior 6m vs Lifetime</div>
+          <div class="drawer-kpi-val mono">${h.prior_6m_count >= 5 ? `${fmtStar(h.prior_6m_mean)} <span style="font-size:11.5px;font-weight:500;color:var(--text-subtle);">(n=${h.prior_6m_count})</span>` : `${fmtStar(h.rating)} <span style="font-size:11.5px;font-weight:500;color:var(--text-subtle);">(lifetime)</span>`}</div>
+        </div>
+        <div class="drawer-kpi">
+          <div class="drawer-kpi-label">90d 1–2★ Share &amp; Reply</div>
+          <div class="drawer-kpi-val mono ${h.low_star_share >= 15 ? 'text-danger' : ''}">${fmtPct(h.low_star_share)} <span style="font-size:11.5px;font-weight:500;color:var(--text-subtle);">(${h.low_star_count}/${h.r90_count} · reply ${h.owner_reply_rate_low != null ? h.owner_reply_rate_low + '%' : '—'})</span></div>
         </div>
         <div class="drawer-kpi">
           <div class="drawer-kpi-label">Live Hub Inventory</div>
-          <div class="drawer-kpi-val mono text-plum">${fmtNum(h.inventory_count)} cars</div>
+          <div class="drawer-kpi-val mono text-plum">${fmtNum(h.inventory_count)} cars <span style="font-size:11.5px;font-weight:500;color:var(--text-subtle);">(${fmtNum(h.review_count)} life rev)</span></div>
         </div>
-        <div class="drawer-kpi">
-          <div class="drawer-kpi-label">Places Sample Rating</div>
-          <div class="drawer-kpi-val mono">${fmtStar(h.sample_mean)} <span style="font-size:12px;font-weight:500;">(${h.sampled_reviews} rev)</span></div>
-        </div>
-        <div class="drawer-kpi">
-          <div class="drawer-kpi-label">Sampled 1–2★ Share</div>
-          <div class="drawer-kpi-val mono ${h.low_star_share >= 40 ? 'text-danger' : ''}">${fmtPct(h.low_star_share)} <span style="font-size:12px;font-weight:500;">(${h.low_star_count}/${h.sampled_reviews})</span></div>
+      </div>
+
+      <div>
+        <h3 class="drawer-section-title">Auditable Health Score Breakdown (${h.health_score} / 100)</h3>
+        <div class="score-math-grid">
+          <div class="score-math-cell"><div class="score-math-lbl">Lifetime /35</div><div class="score-math-val">${b.rating_pts}</div></div>
+          <div class="score-math-cell"><div class="score-math-lbl">Direction /30</div><div class="score-math-val">${b.trend_pts}</div></div>
+          <div class="score-math-cell"><div class="score-math-lbl">90d 1–2★ /25</div><div class="score-math-val">${b.low_star_pts}</div></div>
+          <div class="score-math-cell"><div class="score-math-lbl">Volume /10</div><div class="score-math-val">${b.volume_pts}</div></div>
         </div>
       </div>
 
       ${
-        apifyMatch
-          ? `<div class="sample-notice" style="margin:0;">
-              <strong>Included in 16-Hub Unbiased 90d Audit:</strong>
-              True 90-day rating <strong class="mono">${fmtStar(apifyMatch.r90_mean)}</strong> across <strong class="mono">${apifyMatch.r90_count}</strong> consecutive newest reviews
-              (<strong>${apifyMatch.low_star_share}%</strong> 1–2★; Spinny reply rate: <strong>${apifyMatch.owner_reply_rate_low != null ? apifyMatch.owner_reply_rate_low + '%' : 'No 1–2★'}</strong>).
-            </div>`
-          : ''
-      }
-
-      ${
         h.recommended_action
           ? `<div class="playbook-box"><strong>Recommended Operational Intervention</strong>${esc(h.recommended_action)}</div>`
-          : `<div class="playbook-box" style="background:#ecfdf5;border-color:#a7f3d0;border-left-color:#059669;color:#065f46;"><strong style="color:#047857;">CX Benchmark Hub</strong>Zero 1–2★ friction in the current Places sample. Use this hub’s delivery &amp; RM SOPs as a peer benchmark within ${esc(h.metro)}.</div>`
+          : `<div class="playbook-box" style="background:#ecfdf5;border-color:#a7f3d0;border-left-color:#059669;color:#065f46;"><strong style="color:#047857;">CX Benchmark Hub</strong>Zero 1–2★ complaints in the last 90 days (n=${h.r90_count}). Use this hub’s RM &amp; handover SOPs as an internal benchmark inside ${esc(h.metro)}.</div>`
       }
 
       <div>
-        <h3 class="drawer-section-title">Tagged Complaint Themes (${themeEntries.length})</h3>
+        <h3 class="drawer-section-title">90-Day Tagged Complaint Themes (${themeEntries.length})</h3>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           ${
             themeEntries.length
-              ? themeEntries.map(([tid, cnt]) => `<span class="theme-pill">${esc(themeLabel(tid))} (${cnt})</span>`).join('')
-              : '<span class="card-sub">No 1–3★ complaint themes detected in current sample.</span>'
+              ? themeEntries.map(([tid, cnt]) => `<span class="theme-pill">${esc(themeLabel(tid))} (n=${cnt})</span>`).join('')
+              : '<span class="card-sub">No 1–3★ complaint themes detected in the last 90 days.</span>'
           }
         </div>
       </div>
@@ -786,15 +791,15 @@
                     (q) => `
                   <div class="quote-box">
                     <div class="quote-meta">
-                      <span><strong class="text-danger">${q.rating}★</strong> · ${roleBadge(q.role)} · <span class="mono">${esc(q.date || 'Recent')}</span></span>
-                      <span>${(q.themes || []).map((tid) => esc(themeLabel(tid, true))).join(' · ')}</span>
+                      <span><strong class="text-danger">${q.rating}★</strong> · ${roleBadge(q.role)} · <span class="mono">${esc(q.date || '')}</span></span>
+                      <span>${q.has_owner_response ? '<span class="reply-pill-yes">Spinny Replied</span>' : '<span class="reply-pill-no">Unanswered</span>'}</span>
                     </div>
                     <p class="quote-text">“${esc(q.text)}”</p>
                   </div>
                 `
                   )
                   .join('')
-              : '<div class="empty-state" style="padding:18px;">No 1–3★ complaint quotes in the current uniform Places sample.</div>'
+              : '<div class="empty-state" style="padding:18px;">Zero 1–3★ complaint quotes posted in this period.</div>'
           }
         </div>
       </div>
@@ -820,34 +825,23 @@
     state.tab = tabId;
     document.querySelectorAll('.nav-tab').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tabId));
     document.querySelectorAll('.tab-panel').forEach((sec) => sec.classList.toggle('active', sec.id === `tab-${tabId}`));
+    if (tabId === 'peers') renderPeers();
     if (tabId === 'formats') renderFormatsAndMetros();
-    if (tabId === 'audit90') renderAudit90();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function exportFilteredCsv() {
     const rows = sortHubs(getFilteredHubs());
-    const headers = ['Hub Code', 'Hub Name', 'Format', 'City', 'Metro', 'State', 'Live Inventory', 'Health Score', 'Band', 'Lifetime Rating', 'Total Reviews', 'Sample Rating', 'Sampled 1-2 Star %', 'Top Theme', 'Google Maps URL'];
+    const headers = ['Hub Code', 'Hub Name', 'Format', 'City', 'Metro', 'State', 'Live Inventory', 'Health Score', 'Band', 'Direction', 'Direction Delta', 'Lifetime Rating', 'Lifetime Reviews', '90d Rating', '90d Reviews (n)', '90d 1-2 Star %', '1-2 Star Reply %', 'Primary Theme', 'Google Maps URL'];
     const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [
       headers.map(csvCell).join(','),
       ...rows.map((h) =>
         [
-          h.code,
-          h.name,
-          h.hub_format,
-          h.city,
-          h.metro,
-          h.state,
-          h.inventory_count,
-          h.health_score,
-          h.health_band,
-          h.rating,
-          h.review_count,
-          h.sample_mean,
-          h.low_star_share,
-          themeLabel(h.top_theme) || '',
-          h.maps_url || '',
+          h.code, h.name, h.hub_format, h.city, h.metro, h.state, h.inventory_count,
+          h.health_score, h.health_band, h.direction, h.dir_delta ?? '',
+          h.rating, h.review_count, h.r90_mean ?? '', h.r90_count,
+          h.low_star_share, h.owner_reply_rate_low ?? '', themeLabel(h.top_theme) || '', h.maps_url || '',
         ]
           .map(csvCell)
           .join(',')
@@ -863,29 +857,19 @@
   }
 
   function bindEvents() {
-    document.querySelectorAll('.nav-tab').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-    });
+    document.querySelectorAll('.nav-tab').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
-    // Hubs table filters
     $('filter-search').addEventListener('input', (e) => { state.search = e.target.value; state.page = 1; renderHubsTable(); });
     $('filter-metro').addEventListener('change', (e) => { state.metro = e.target.value; state.page = 1; renderHubsTable(); });
     $('filter-format').addEventListener('change', (e) => { state.format = e.target.value; state.page = 1; renderHubsTable(); });
+    $('filter-direction').addEventListener('change', (e) => { state.direction = e.target.value; state.page = 1; renderHubsTable(); });
     $('filter-theme').addEventListener('change', (e) => { state.theme = e.target.value; state.page = 1; renderHubsTable(); });
     $('filter-band').addEventListener('change', (e) => { state.band = e.target.value; state.page = 1; renderHubsTable(); });
 
     $('btn-reset-filters').addEventListener('click', () => {
-      state.search = '';
-      state.metro = '';
-      state.format = '';
-      state.theme = '';
-      state.band = '';
-      state.page = 1;
-      $('filter-search').value = '';
-      $('filter-metro').value = '';
-      $('filter-format').value = '';
-      $('filter-theme').value = '';
-      $('filter-band').value = '';
+      state.search = ''; state.metro = ''; state.format = ''; state.direction = ''; state.theme = ''; state.band = ''; state.page = 1;
+      $('filter-search').value = ''; $('filter-metro').value = ''; $('filter-format').value = '';
+      $('filter-direction').value = ''; $('filter-theme').value = ''; $('filter-band').value = '';
       renderHubsTable();
     });
 
@@ -893,64 +877,53 @@
     $('btn-prev-page').addEventListener('click', () => { if (state.page > 1) { state.page--; renderHubsTable(); } });
     $('btn-next-page').addEventListener('click', () => { state.page++; renderHubsTable(); });
 
-    // Sortable headers
     document.querySelectorAll('#hubs-table th.sortable').forEach((th) => {
       th.addEventListener('click', () => {
         const key = th.dataset.sort;
         if (state.sortKey === key) state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
         else {
           state.sortKey = key;
-          state.sortDir = key === 'name' || key === 'hub_format' || key === 'health_score' ? 'asc' : 'desc';
+          state.sortDir = key === 'name' || key === 'hub_format' || key === 'health_score' || key === 'dir_delta' ? 'asc' : 'desc';
         }
         state.page = 1;
         renderHubsTable();
       });
     });
 
-    // Click row to open drawer (both All-India table and Audit90 table)
     document.body.addEventListener('click', (e) => {
       const hubRow = e.target.closest('tr[data-hub-code]');
       if (hubRow && !e.target.closest('a')) {
         openHubDrawer(hubRow.dataset.hubCode);
         return;
       }
+      const impCard = e.target.closest('[data-open-hub]');
+      if (impCard) {
+        openHubDrawer(impCard.dataset.openHub);
+        return;
+      }
       const fmtCard = e.target.closest('[data-jump-format]');
       if (fmtCard) {
-        state.format = fmtCard.dataset.jumpFormat;
-        state.metro = '';
-        $('filter-format').value = state.format;
-        $('filter-metro').value = '';
-        state.page = 1;
-        switchTab('hubs');
-        renderHubsTable();
+        state.format = fmtCard.dataset.jumpFormat; state.metro = '';
+        $('filter-format').value = state.format; $('filter-metro').value = '';
+        state.page = 1; switchTab('hubs'); renderHubsTable();
         return;
       }
       const metroRow = e.target.closest('tr[data-jump-metro]');
       if (metroRow) {
-        state.metro = metroRow.dataset.jumpMetro;
-        state.format = '';
-        $('filter-metro').value = state.metro;
-        $('filter-format').value = '';
-        state.page = 1;
-        switchTab('hubs');
-        renderHubsTable();
+        state.metro = metroRow.dataset.jumpMetro; state.format = '';
+        $('filter-metro').value = state.metro; $('filter-format').value = '';
+        state.page = 1; switchTab('hubs'); renderHubsTable();
       }
     });
 
-    // Watchlist filters
     $('watch-format-filter').addEventListener('change', (e) => { state.watchFormat = e.target.value; renderWatchlist(); });
     $('watch-theme-filter').addEventListener('change', (e) => { state.watchTheme = e.target.value; renderWatchlist(); });
     $('watch-search').addEventListener('input', (e) => { state.watchSearch = e.target.value; renderWatchlist(); });
-
-    // Metro search
     $('metro-search').addEventListener('input', (e) => { state.metroSearch = e.target.value; renderMetrosTable(); });
 
-    // Drawer close
     $('drawer-close').addEventListener('click', closeHubDrawer);
     $('hub-drawer-backdrop').addEventListener('click', closeHubDrawer);
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeHubDrawer();
-    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHubDrawer(); });
   }
 
   async function init() {
@@ -964,20 +937,16 @@
       populateFilterSelects();
       renderPrimaryCharts();
       renderHubsTable();
+      renderPeers();
       renderWatchlist();
       renderFormatsAndMetros();
-      renderAudit90();
       renderMethodology();
       bindEvents();
     } catch (err) {
       console.error('Failed to load Spinny Hub Health Radar data:', err);
-      $('kpi-insight-note').innerHTML = `<strong>Error loading dashboard data:</strong> ${esc(err.message)}`;
     }
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();

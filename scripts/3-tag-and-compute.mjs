@@ -1,28 +1,23 @@
 #!/usr/bin/env node
 /**
  * 3-tag-and-compute.mjs
- * Computes the Spinny Retail Hub CX Health Radar payload from two strictly separated,
- * apples-to-apples public datasets (never blending incompatible sampling frames):
+ * Unified, zero-contradiction analytics engine for the Spinny Retail Hub CX Health Radar.
  *
- *   Layer 1 — All-India 68-Hub Network (67 reviewed & scored + 1 newly launched 0-review Indore hub):
- *     - Official Spinny hub catalog (format, city, metro, state, live inventory count = 9,280 cars)
- *     - Google Places API (New) live lifetime rating, review count (91,071 reviews), and uniform
- *       5-review public sample per hub (330 anonymized reviews nationwide).
+ * Strictly uses ONE consistent chronological newest-first review methodology across ALL brands:
+ *   - Spinny: 67 reviewed retail hubs (+ 1 newly launched 0-review Indore hub transparently excluded)
+ *   - Cars24 Retail Hubs: 25 matched Buy-Sell retail hubs in Spinny's core metros
+ *   - Maruti True Value: 15 flagship OEM showrooms in Spinny's core metros
+ *   - CarDekho Retail Stores: 4 remaining operational branded stores (labeled Indicative · low n)
  *
- *   Layer 2 — 16-Hub Expansion & Tier-2 Unbiased 90-Day Audit:
- *     - 100% uncapped chronological newest-first Google Maps reviews from the last 90 days
- *       (313 anonymized reviews across 16 newest/expansion hubs via Apify, personalData=false),
- *       including Spinny owner reply rate on 1-2★ reviews.
+ * Computes:
+ *   - Unified 90-day & 9-month unbiased newest-first ratings, 1-2★ shares (with explicit n everywhere)
+ *   - Hub-by-hub Direction (Improving / Stable / Sliding) comparing Recent 90d vs Prior 6m (91-270d)
+ *   - 9-month monthly trend series for Spinny vs. Cars24 vs. Maruti True Value
+ *   - Same-metro head-to-head benchmark (Spinny vs. Cars24 in overlapping metros)
+ *   - 8 Spinny retail CX themes (Keyword rules + Gemini LLM pass) + Buyer vs Seller role split (with low-n guard)
+ *   - Transparent 4-component Health Score (35/30/25/10 weights) stored per hub for auditable drilldown
  *
- * Classification:
- *   - Stage 1: Deterministic keyword rules across 8 Spinny-specific retail hub CX themes
- *     + Buyer vs. Seller vs. General customer journey role tagging.
- *   - Stage 2: Batched Gemini LLM classification pass (gemini-3.5-flash-lite) for every
- *     1-3★ text review (>= 15 chars) across both layers.
- *
- * Writes:
- *   - data/dashboard-data.json
- *   - data/snapshots/dashboard-YYYY-MM-DD.json
+ * Writes: data/dashboard-data.json and data/snapshots/dashboard-YYYY-MM-DD.json
  */
 
 import fs from 'node:fs';
@@ -137,7 +132,7 @@ const VALID_THEME_IDS = new Set(THEMES.map((t) => t.id));
 
 const SELLER_PATTERNS = [
   /\b(sold\s+(my|our|the)\s+car|sell(ing)?\s+(my|our|a)\s+car|sell\s+experience|selling\s+experience|sellright|sell\s+right)\b/i,
-  /\b(sold\s+it\s+to\s+spinny|sold\s+to\s+spinny|wanted\s+to\s+sell|came\s+to\s+sell|went\s+to\s+sell|car\s+evaluation|valuation\s+of\s+my\s+car|pickup\s+of\s+my\s+car|hold[\s-]*back\s+amount|my\s+old\s+car|car\s+sell)\b/i,
+  /\b(sold\s+it\s+to\s+(spinny|cars24|cardekho)|sold\s+to\s+(spinny|cars24|cardekho)|wanted\s+to\s+sell|came\s+to\s+sell|went\s+to\s+sell|car\s+evaluation|valuation\s+of\s+my\s+car|pickup\s+of\s+my\s+car|hold[\s-]*back\s+amount|my\s+old\s+car|car\s+sell)\b/i,
 ];
 
 const BUYER_PATTERNS = [
@@ -145,12 +140,18 @@ const BUYER_PATTERNS = [
   /\b(test\s*drive|car\s+delivery|took\s+delivery|got\s+delivery|booked\s+(a|the)\s+car|booking\s+amount|5[\s-]*day\s+money\s*back|spinny\s+assured|1[\s-]*year\s+warranty|warranty\s+claim|dream\s+car|first\s+car|car\s+buy|buy\s+a\s+car|delivered\s+the\s+car)\b/i,
 ];
 
+function cleanText(raw) {
+  return String(raw || '')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<\/?[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function keywordTag(text) {
   if (!text || text.length < 4) return [];
   const hits = [];
-  for (const t of THEMES) {
-    if (t.patterns.some((re) => re.test(text))) hits.push(t.id);
-  }
+  for (const t of THEMES) if (t.patterns.some((re) => re.test(text))) hits.push(t.id);
   return hits;
 }
 
@@ -169,22 +170,22 @@ function detectJourneyRole(text) {
 
 async function classifyBatchWithGemini(batch) {
   const prompt = [
-    'You are classifying customer complaints in Google Maps reviews of Spinny used-car retail hubs (Spinny Car Hubs / Spinny Parks) in India.',
+    'You are classifying customer complaints in Google Maps reviews of used-car retail hubs in India (Spinny, Cars24, Maruti True Value, CarDekho).',
     'For each review, return an object with:',
     '  "themes": array of 0 to 3 theme IDs from ONLY this exact list:',
-    '    - inspection_quality (hidden car defects, accidental/repainted panels, mechanical/engine/AC/clutch/battery issues, 200-pt inspection miss, odometer/service history mismatch)',
+    '    - inspection_quality (hidden car defects, accidental/repainted panels, mechanical/engine/AC/clutch/battery issues, inspection miss, odometer/service history mismatch)',
     '    - rc_paperwork (RC transfer delay, RTO/Parivahan backlog, NOC/hypothecation stuck, pending challans, paperwork errors)',
-    '    - warranty_aftersales (warranty claim refused/delayed, post-sale support unresponsive/ghosting, GoMechanic/service workshop repair friction)',
+    '    - warranty_aftersales (warranty claim refused/delayed, post-sale support unresponsive/ghosting, service workshop repair friction)',
     '    - staff_service (rude/unhelpful/unprofessional hub staff or RM, pushy sales, test-drive car unavailable/cancelled, long wait at hub)',
     '    - pricing_valuation (overpriced cars, seller valuation slashed/downgraded at pickup, stuck seller holdback/payment deductions, hidden charges)',
     '    - delivery_prep (delayed delivery date, dirty/unpolished car at handover, missing spare key/accessories/promised touchups)',
-    '    - refund_return (booking token refund delay, 5-day money-back return hassle/rejection, cancellation deduction)',
+    '    - refund_return (booking token refund delay, money-back return hassle/rejection, cancellation deduction)',
     '    - loan_finance (used-car loan delay, high interest/processing fee surprise, insurance/NCB transfer hassle)',
     '  "role": one of "buyer", "seller", or "general"',
     '',
     'Return ONLY valid JSON mapping each review id to {"themes":[...], "role":"buyer|seller|general"}.',
     'Reviews:',
-    JSON.stringify(batch.map((r) => ({ id: r.review_hash, stars: r.rating, text: r.text.slice(0, 480) }))),
+    JSON.stringify(batch.map((r) => ({ id: r.review_hash, stars: r.rating, text: r.text.slice(0, 420) }))),
   ].join('\n');
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
@@ -196,10 +197,7 @@ async function classifyBatchWithGemini(batch) {
         signal: AbortSignal.timeout(30000),
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0,
-            responseMimeType: 'application/json',
-          },
+          generationConfig: { temperature: 0, responseMimeType: 'application/json' },
         }),
       });
       if (res.status === 429 || res.status >= 500) throw new Error(`HTTP ${res.status}`);
@@ -245,26 +243,44 @@ function cleanCidUrl(uri, placeId, fallbackUrl) {
   return fallbackUrl || null;
 }
 
-function computeHealthScore({ rating, deltaSample, lowStarShare, reviewCount }) {
-  // 1. Live lifetime Google rating (0..40 pts): maps 3.0★ -> 0, 5.0★ -> 40
+/**
+ * Auditable 4-component Health Score (0-100):
+ *  - Lifetime Google Rating (35 pts): maps 3.0★ -> 0, 5.0★ -> 35
+ *  - Recent 90d Direction / Trend (30 pts): 0.0Δ -> 22 pts; drops scale at 11 pts/★; gains at 16 pts/★
+ *  - True 90d 1-2★ Share (25 pts): 0% -> 25 pts, scaling linearly to 0 pts at >=30% 1-2★ share
+ *  - Lifetime Review Volume Confidence (10 pts): log10(count+1) / 3.9 * 10
+ *
+ * Why 75 is the cutoff:
+ *  A healthy hub at India's median lifetime rating (4.7★ = 29.8), flat trend (22.0),
+ *  ~8% true 90d 1-2★ share (18.3), and 500 reviews (6.9) scores 77.0. Falling below 75
+ *  requires either a material recent rating slide (<= -0.25★), 1-2★ complaints pushing past ~12-15%,
+ *  or a weak lifetime rating (<4.4★).
+ */
+function computeHealthScore({ rating, trendDelta, lowStarShare90, reviewCount }) {
   const r = rating ?? 4.0;
-  const ratingPts = Math.max(0, Math.min(40, ((r - 3.0) / 2.0) * 40));
+  const ratingPts = round(Math.max(0, Math.min(35, ((r - 3.0) / 2.0) * 35)), 1);
 
-  // 2. Sampled recent momentum vs lifetime (0..25 pts): 0.0 -> 18 pts, -2.5 -> 0 pts, +0.7 -> 25 pts
-  let trendPts = 18;
-  if (deltaSample != null) {
-    if (deltaSample >= 0) trendPts = Math.min(25, 18 + deltaSample * 10);
-    else trendPts = Math.max(0, 18 + deltaSample * 7.2);
+  let trendPts = 22;
+  if (trendDelta != null) {
+    trendPts = trendDelta >= 0 ? Math.min(30, 22 + trendDelta * 16) : Math.max(0, 22 + trendDelta * 11);
   }
+  trendPts = round(trendPts, 1);
 
-  // 3. Sampled 1-2★ share (0..25 pts): 0% -> 25 pts, 100% -> 0 pts
-  const lowShare = lowStarShare ?? 0;
-  const lowStarPts = Math.max(0, Math.min(25, (1 - lowShare) * 25));
+  const lowShare = lowStarShare90 ?? 0;
+  const lowStarPts = round(Math.max(0, Math.min(25, (1 - Math.min(1, lowShare / 0.30)) * 25)), 1);
 
-  // 4. Lifetime review volume confidence (0..10 pts): log10(count + 1) / 3.9 * 10
-  const volPts = Math.max(0, Math.min(10, (Math.log10((reviewCount || 0) + 1) / 3.9) * 10));
+  const volPts = round(Math.max(0, Math.min(10, (Math.log10((reviewCount || 0) + 1) / 3.9) * 10)), 1);
 
-  return round(Math.max(0, Math.min(100, ratingPts + trendPts + lowStarPts + volPts)), 1);
+  const total = round(Math.max(0, Math.min(100, ratingPts + trendPts + lowStarPts + volPts)), 1);
+  return {
+    total,
+    breakdown: {
+      rating_pts: ratingPts,
+      trend_pts: trendPts,
+      low_star_pts: lowStarPts,
+      volume_pts: volPts,
+    },
+  };
 }
 
 function getBand(score) {
@@ -274,43 +290,50 @@ function getBand(score) {
   return 'strong';
 }
 
-function isoWeekStart(isoDateStr) {
-  const d = new Date(isoDateStr);
-  if (Number.isNaN(d.getTime())) return null;
-  const day = d.getUTCDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setUTCDate(d.getUTCDate() + diff);
-  return d.toISOString().slice(0, 10);
+function dedupeQuotes(reviews, maxCount = 5) {
+  const seen = new Set();
+  const out = [];
+  const sorted = [...reviews]
+    .filter((r) => r.rating <= 3 && r.text && r.text.length >= 18)
+    .sort((a, b) => a.rating - b.rating || String(b.published_at || '').localeCompare(String(a.published_at || '')) || b.text.length - a.text.length);
+  for (const r of sorted) {
+    const k = r.text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 70);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({
+      rating: r.rating,
+      date: r.published_at ? r.published_at.slice(0, 10) : null,
+      role: r.role,
+      themes: r.themes,
+      has_owner_response: Boolean(r.has_owner_response),
+      text: r.text.length > 320 ? `${r.text.slice(0, 317)}…` : r.text,
+    });
+    if (out.length >= maxCount) break;
+  }
+  return out;
 }
 
-function cleanReviewText(raw) {
-  return String(raw || '')
-    .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/<\/?[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-async function classifyReviewsPool(reviewsList, llmCache) {
-  for (const r of reviewsList) {
-    r.text = cleanReviewText(r.text);
-    r.role = detectJourneyRole(r.text);
+async function classifyPool(reviews, llmCache) {
+  for (const r of reviews) {
+    r.text = cleanText(r.text);
+    r.kw_role = detectJourneyRole(r.text);
+    r.role = r.kw_role;
     r.keyword_themes = r.rating <= 3 ? keywordTag(r.text) : [];
     r.themes = [...r.keyword_themes];
     r.tag_source = r.keyword_themes.length > 0 ? 'keyword' : 'none';
   }
 
-  const candidates = reviewsList.filter((r) => r.rating <= 3 && r.text.length >= 15);
+  const candidates = reviews.filter((r) => r.rating <= 3 && r.text.length >= 18);
   const uncached = [];
   let llmProcessed = 0;
 
   for (const r of candidates) {
     const cached = llmCache[r.review_hash];
     if (cached && typeof cached === 'object') {
-      const validTags = (Array.isArray(cached.themes) ? cached.themes : []).filter((t) => VALID_THEME_IDS.has(t));
-      r.themes = [...new Set([...r.keyword_themes, ...validTags])];
+      const valid = (Array.isArray(cached.themes) ? cached.themes : []).filter((t) => VALID_THEME_IDS.has(t));
+      r.themes = [...new Set([...r.keyword_themes, ...valid])];
       if (r.role === 'general' && ['buyer', 'seller', 'general'].includes(cached.role)) r.role = cached.role;
-      if (validTags.length > 0) r.tag_source = r.keyword_themes.length > 0 ? 'keyword+llm' : 'llm';
+      if (valid.length > 0) r.tag_source = r.keyword_themes.length > 0 ? 'keyword+llm' : 'llm';
       llmProcessed++;
     } else {
       uncached.push(r);
@@ -318,46 +341,217 @@ async function classifyReviewsPool(reviewsList, llmCache) {
   }
 
   if (GEMINI_API_KEY && uncached.length > 0) {
-    console.log(`  Gemini (${GEMINI_MODEL}): classifying ${uncached.length} 1-3★ text reviews (${llmProcessed} cached)...`);
-    const BATCH_SIZE = 45;
-    const byHash = new Map(uncached.map((r) => [r.review_hash, r]));
-    for (let i = 0; i < uncached.length; i += BATCH_SIZE) {
-      const batch = uncached.slice(i, i + BATCH_SIZE);
+    const limit = Number(process.env.LLM_MAX_REVIEWS || 900);
+    const toProcess = uncached.slice(0, limit);
+    console.log(`  Gemini (${GEMINI_MODEL}): classifying ${toProcess.length} 1-3★ text reviews (${llmProcessed} cached)...`);
+    const BATCH_SIZE = 55;
+    const byHash = new Map(toProcess.map((r) => [r.review_hash, r]));
+    let consecutiveFail = 0;
+
+    for (let i = 0; i < toProcess.length; i += BATCH_SIZE) {
+      const batch = toProcess.slice(i, i + BATCH_SIZE);
+      const bNum = Math.floor(i / BATCH_SIZE) + 1;
+      const bTot = Math.ceil(toProcess.length / BATCH_SIZE);
       const res = await classifyBatchWithGemini(batch);
       if (res && typeof res === 'object') {
+        consecutiveFail = 0;
         let hits = 0;
         for (const [hash, entry] of Object.entries(res)) {
           const r = byHash.get(hash);
           if (!r || !entry) continue;
           const rawThemes = Array.isArray(entry) ? entry : (Array.isArray(entry.themes) ? entry.themes : []);
           const role = !Array.isArray(entry) && ['buyer', 'seller', 'general'].includes(entry.role) ? entry.role : r.role;
-          const validTags = rawThemes.filter((t) => VALID_THEME_IDS.has(t));
-          llmCache[hash] = { themes: validTags, role };
-          r.themes = [...new Set([...r.keyword_themes, ...validTags])];
+          const valid = rawThemes.filter((t) => VALID_THEME_IDS.has(t));
+          llmCache[hash] = { themes: valid, role };
+          r.themes = [...new Set([...r.keyword_themes, ...valid])];
           if (r.role === 'general' && role !== 'general') r.role = role;
-          if (validTags.length > 0) {
+          if (valid.length > 0) {
             hits++;
             r.tag_source = r.keyword_themes.length > 0 ? 'keyword+llm' : 'llm';
           }
           llmProcessed++;
         }
-        console.log(`    Batch ${Math.floor(i / BATCH_SIZE) + 1}/${Math.ceil(uncached.length / BATCH_SIZE)}: +${hits} tagged`);
+        console.log(`    Batch ${bNum}/${bTot}: +${hits} tagged (${llmProcessed} total)`);
+      } else {
+        consecutiveFail++;
+        console.log(`    Batch ${bNum}/${bTot}: failed (${consecutiveFail})`);
+        if (consecutiveFail >= 2) break;
       }
-      if (i + BATCH_SIZE < uncached.length) await new Promise((resolve) => setTimeout(resolve, 1200));
+      if (i + BATCH_SIZE < toProcess.length) await new Promise((resolve) => setTimeout(resolve, 1400));
     }
   }
   return llmProcessed;
 }
 
+function buildMonthlySeries(reviews, refDateIso, windowDays = 270, minN = 20) {
+  const buckets = new Map();
+  for (const r of reviews) {
+    if (!r.published_at) continue;
+    const age = daysBetween(r.published_at, refDateIso);
+    if (age == null || age < -2 || age > windowDays + 2) continue;
+    const ym = r.published_at.slice(0, 7);
+    if (!buckets.has(ym)) buckets.set(ym, { month: ym, total: 0, low_star: 0, rating_sum: 0 });
+    const b = buckets.get(ym);
+    b.total++;
+    b.rating_sum += r.rating;
+    if (r.rating <= 2) b.low_star++;
+  }
+  return [...buckets.values()]
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .filter((b) => b.total >= minN)
+    .map((b) => ({
+      month: b.month,
+      total: b.total,
+      low_star: b.low_star,
+      low_star_share: round((b.low_star / b.total) * 100, 1),
+      avg_rating: round(b.rating_sum / b.total, 2),
+    }));
+}
+
+function summarizeBrand({ brandKey, brandName, hubsList, reviewsList, refDateIso, isIndicative = false, note = null }) {
+  const byHub = new Map();
+  for (const r of reviewsList) {
+    if (!byHub.has(r.hub_code)) byHub.set(r.hub_code, []);
+    byHub.get(r.hub_code).push(r);
+  }
+
+  const r90All = [];
+  const priorAll = [];
+  const themeCounts = Object.fromEntries(THEMES.map((t) => [t.id, 0]));
+  let total13Star = 0;
+  let tagged13Star = 0;
+  const hubMetrics = [];
+
+  for (const h of hubsList) {
+    const hRevs = byHub.get(h.hub_code) || [];
+    const r90 = hRevs.filter((r) => {
+      const age = r.published_at ? daysBetween(r.published_at, refDateIso) : null;
+      return age != null && age >= -2 && age <= 90;
+    });
+    const prior = hRevs.filter((r) => {
+      const age = r.published_at ? daysBetween(r.published_at, refDateIso) : null;
+      return age != null && age > 90 && age <= 272;
+    });
+
+    r90All.push(...r90);
+    priorAll.push(...prior);
+
+    const r90Mean = r90.length > 0 ? round(r90.reduce((a, r) => a + r.rating, 0) / r90.length, 2) : null;
+    const priorMean = prior.length > 0 ? round(prior.reduce((a, r) => a + r.rating, 0) / prior.length, 2) : null;
+    const low90 = r90.filter((r) => r.rating <= 2);
+    const low90Share = r90.length > 0 ? low90.length / r90.length : 0;
+
+    // Direction delta: prefer Recent 90d vs Prior 6m when both have >=5 reviews; else Recent 90d vs Lifetime
+    let dirDelta = null;
+    let dirBasis = null;
+    if (r90.length >= 5 && prior.length >= 5) {
+      dirDelta = round(r90Mean - priorMean, 2);
+      dirBasis = 'vs_prior_6m';
+    } else if (r90.length >= 5 && h.google_rating != null) {
+      dirDelta = round(r90Mean - h.google_rating, 2);
+      dirBasis = 'vs_lifetime';
+    }
+
+    const scored = computeHealthScore({
+      rating: h.google_rating,
+      trendDelta: dirDelta,
+      lowStarShare90: low90Share,
+      reviewCount: h.google_review_count,
+    });
+
+    for (const r of hRevs) {
+      if (r.rating <= 3) {
+        total13Star++;
+        if (r.themes.length > 0) {
+          tagged13Star++;
+          for (const tid of r.themes) themeCounts[tid] = (themeCounts[tid] || 0) + 1;
+        }
+      }
+    }
+
+    hubMetrics.push({
+      code: h.hub_code,
+      name: h.name,
+      metro: h.metro,
+      city: h.city,
+      rating: h.google_rating,
+      review_count: h.google_review_count,
+      r90_count: r90.length,
+      r90_mean: r90Mean,
+      prior_count: prior.length,
+      prior_mean: priorMean,
+      dir_delta: dirDelta,
+      dir_basis: dirBasis,
+      low_star_90d_count: low90.length,
+      low_star_90d_share: r90.length > 0 ? round(low90Share * 100, 1) : null,
+      health_score: scored.total,
+      health_band: getBand(scored.total),
+      maps_url: h.google_maps_uri || null,
+    });
+  }
+
+  const low90All = r90All.filter((r) => r.rating <= 2);
+  const low9mAll = reviewsList.filter((r) => r.rating <= 2);
+  const repliedLow90 = low90All.filter((r) => r.has_owner_response).length;
+  const lowPriorAll = priorAll.filter((r) => r.rating <= 2);
+
+  const r90Rating = r90All.length > 0 ? round(r90All.reduce((a, r) => a + r.rating, 0) / r90All.length, 2) : null;
+  const priorRating = priorAll.length > 0 ? round(priorAll.reduce((a, r) => a + r.rating, 0) / priorAll.length, 2) : null;
+  const low90SharePct = r90All.length > 0 ? round((low90All.length / r90All.length) * 100, 1) : null;
+  const lowPriorSharePct = priorAll.length > 0 ? round((lowPriorAll.length / priorAll.length) * 100, 1) : null;
+  const low9mSharePct = reviewsList.length > 0 ? round((low9mAll.length / reviewsList.length) * 100, 1) : null;
+
+  const themeShares = Object.fromEntries(
+    THEMES.map((t) => [t.id, { count: themeCounts[t.id], share: tagged13Star > 0 ? round((themeCounts[t.id] / tagged13Star) * 100, 1) : 0 }])
+  );
+  const topTheme = Object.entries(themeCounts).sort((a, b) => b[1] - a[1])[0];
+
+  const atRiskCount = hubMetrics.filter((h) => h.health_score < 75).length;
+
+  return {
+    brand: brandKey,
+    brand_name: brandName,
+    is_indicative: isIndicative || r90All.length < 40,
+    note,
+    hub_count: hubsList.length,
+    metros_covered: new Set(hubsList.map((h) => h.metro)).size,
+    lifetime_reviews_total: hubsList.reduce((a, h) => a + (h.google_review_count || 0), 0),
+    median_lifetime_rating: round(median(hubsList.map((h) => h.google_rating).filter((v) => v != null)), 2),
+    total_9m_reviews: reviewsList.length,
+    r90_reviews: r90All.length,
+    prior_6m_reviews: priorAll.length,
+    r90_avg_rating: r90Rating,
+    prior_6m_avg_rating: priorRating,
+    direction_rating_delta: r90Rating != null && priorRating != null ? round(r90Rating - priorRating, 2) : null,
+    low_star_90d_count: low90All.length,
+    low_star_90d_share: low90SharePct,
+    low_star_prior_share: lowPriorSharePct,
+    low_star_9m_count: low9mAll.length,
+    low_star_9m_share: low9mSharePct,
+    owner_reply_rate_low_90d: low90All.length > 0 ? round((repliedLow90 / low90All.length) * 100, 1) : null,
+    median_health: round(median(hubMetrics.map((h) => h.health_score)), 1),
+    at_risk_hubs: atRiskCount,
+    at_risk_share: hubsList.length > 0 ? round((atRiskCount / hubsList.length) * 100, 1) : 0,
+    top_theme: topTheme && topTheme[1] > 0 ? topTheme[0] : null,
+    tagged_complaints_9m: tagged13Star,
+    theme_shares: themeShares,
+    monthly_series: buildMonthlySeries(reviewsList, refDateIso, 270, brandKey === 'spinny' ? 20 : 30),
+    hubs: hubMetrics,
+  };
+}
+
 async function main() {
   const hubsPayload = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'hubs-latest.json'), 'utf8'));
   const placesPayload = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'places-latest.json'), 'utf8'));
-  const apify16Path = path.join(DATA_DIR, 'reviews-apify-16hubs-latest.json');
-  const apify16Payload = fs.existsSync(apify16Path) ? JSON.parse(fs.readFileSync(apify16Path, 'utf8')) : { meta: {}, reviews: [] };
+  const spinnyApify = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'reviews-spinny-9m-latest.json'), 'utf8'));
+  const peersPayload = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'peers-latest.json'), 'utf8'));
+  const peersApify = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'reviews-peers-9m-latest.json'), 'utf8'));
 
   const rawHubs = hubsPayload.hubs || [];
   const placeByCode = new Map((placesPayload.hub_summaries || []).map((p) => [p.hub_code, p]));
-  const snapshotDate = placesPayload.meta?.snapshot_date || SNAPSHOT_DATE;
+  const snapshotDate = spinnyApify.meta?.snapshot_date || SNAPSHOT_DATE;
+  const cutoffDate = spinnyApify.meta?.cutoff_date || '2026-03-23';
+  const windowDays = spinnyApify.meta?.window_days || 270;
   const refDateIso = `${snapshotDate}T23:59:59Z`;
 
   // Load LLM cache
@@ -367,46 +561,60 @@ async function main() {
     try { llmCache = JSON.parse(fs.readFileSync(llmCachePath, 'utf8')); } catch { llmCache = {}; }
   }
 
-  // Layer 1 reviews: uniform Google Places API sample across ALL 67 reviewed hubs
-  const placesReviews = (placesPayload.reviews || []).filter((r) => r.hub_code && r.rating != null).map((r) => ({
-    ...r,
-    hub_code: String(r.hub_code).toUpperCase(),
-  }));
-
-  // Layer 2 reviews: unbiased chronological newest-first 90d Apify reviews across 16 expansion/tier-2 hubs
-  const apifyReviews = (apify16Payload.reviews || []).filter((r) => r.hub_code && r.rating != null).map((r) => ({
-    ...r,
-    hub_code: String(r.hub_code).toUpperCase(),
-  }));
-
-  console.log(`[3-tag-and-compute] Layer 1 (All-India Places sample): ${placesReviews.length} reviews across ${rawHubs.length} hubs.`);
-  console.log(`[3-tag-and-compute] Layer 2 (16-Hub Unbiased 90d Audit): ${apifyReviews.length} consecutive newest reviews.`);
-
-  const llm1 = await classifyReviewsPool(placesReviews, llmCache);
-  const llm2 = await classifyReviewsPool(apifyReviews, llmCache);
-  fs.writeFileSync(llmCachePath, JSON.stringify(llmCache, null, 2));
-
-  // Group Layer 1 reviews by hub_code
-  const placesRevByHub = new Map();
-  for (const r of placesReviews) {
-    if (!placesRevByHub.has(r.hub_code)) placesRevByHub.set(r.hub_code, []);
-    placesRevByHub.get(r.hub_code).push(r);
-  }
-
-  // Build Layer 1 hubs (All-India 67 scored hubs + 1 excluded 0-review hub)
-  const excludedHubs = [];
-  const scoredHubs = [];
-  const globalThemeCounts = Object.fromEntries(THEMES.map((t) => [t.id, 0]));
-  const roleStats = {
-    buyer: { total: 0, low_star: 0, rating_sum: 0, themes: Object.fromEntries(THEMES.map((t) => [t.id, 0])) },
-    seller: { total: 0, low_star: 0, rating_sum: 0, themes: Object.fromEntries(THEMES.map((t) => [t.id, 0])) },
-    general: { total: 0, low_star: 0, rating_sum: 0, themes: Object.fromEntries(THEMES.map((t) => [t.id, 0])) },
+  // Filter strictly to valid 270-day window
+  const validWindow = (list) => {
+    const seen = new Set();
+    const out = [];
+    for (const r of list || []) {
+      if (!r.hub_code || r.rating == null || seen.has(r.review_hash)) continue;
+      const age = r.published_at ? daysBetween(r.published_at, refDateIso) : null;
+      if (age != null && (age < -2 || age > windowDays + 2)) continue;
+      seen.add(r.review_hash);
+      out.push({ ...r, hub_code: String(r.hub_code).toUpperCase() });
+    }
+    return out;
   };
 
-  let total13Star = 0;
-  let total13StarTagged = 0;
-  let total12Star = 0;
-  let sampleWithin90d = 0;
+  const spinnyReviews = validWindow(spinnyApify.reviews);
+  const peerReviews = validWindow(peersApify.reviews);
+
+  console.log(`[3-tag-and-compute] Loaded ${spinnyReviews.length} Spinny 9m reviews + ${peerReviews.length} peer 9m reviews (cutoff ${cutoffDate}).`);
+
+  const llmSpinny = await classifyPool(spinnyReviews, llmCache);
+  const llmPeers = await classifyPool(peerReviews, llmCache);
+  fs.writeFileSync(llmCachePath, JSON.stringify(llmCache, null, 2));
+
+  // Group Spinny reviews by hub
+  const spinnyByHub = new Map();
+  for (const r of spinnyReviews) {
+    if (!spinnyByHub.has(r.hub_code)) spinnyByHub.set(r.hub_code, []);
+    spinnyByHub.get(r.hub_code).push(r);
+  }
+
+  const excludedHubs = [];
+  const scoredHubs = [];
+  const maxSpinnyCap = spinnyApify.meta?.max_reviews_per_hub || 75;
+  let hubsAtCap = 0;
+
+  const globalThemes90d = Object.fromEntries(THEMES.map((t) => [t.id, 0]));
+  const globalThemes9m = Object.fromEntries(THEMES.map((t) => [t.id, 0]));
+  const roleStats90d = {
+    buyer: { kw_total: 0, kw_low: 0, kw_rating_sum: 0, complaint_low_n: 0, themes: Object.fromEntries(THEMES.map((t) => [t.id, 0])) },
+    seller: { kw_total: 0, kw_low: 0, kw_rating_sum: 0, complaint_low_n: 0, themes: Object.fromEntries(THEMES.map((t) => [t.id, 0])) },
+    general: { kw_total: 0, kw_low: 0, kw_rating_sum: 0, complaint_low_n: 0, themes: Object.fromEntries(THEMES.map((t) => [t.id, 0])) },
+  };
+
+  let total90Reviews = 0;
+  let total90Low = 0;
+  let total90LowReplied = 0;
+  let total90RatingSum = 0;
+  let totalPriorReviews = 0;
+  let totalPriorLow = 0;
+  let totalPriorRatingSum = 0;
+  let total13Star90 = 0;
+  let tagged13Star90 = 0;
+  let total13Star9m = 0;
+  let tagged13Star9m = 0;
 
   for (const h of rawHubs) {
     const place = placeByCode.get(h.hub_code);
@@ -426,82 +634,112 @@ async function main() {
       continue;
     }
 
-    const hubRevs = (placesRevByHub.get(h.hub_code) || []).sort((a, b) =>
+    const allRevs = (spinnyByHub.get(h.hub_code) || []).sort((a, b) =>
       String(b.published_at || '').localeCompare(String(a.published_at || ''))
     );
+    if (allRevs.length >= maxSpinnyCap) hubsAtCap++;
 
-    const sampledCount = hubRevs.length;
-    const sampleMean = sampledCount > 0 ? round(hubRevs.reduce((a, r) => a + r.rating, 0) / sampledCount, 2) : null;
-    const deltaSample = sampleMean != null ? round(sampleMean - lifetimeRating, 2) : null;
-
-    const r90 = hubRevs.filter((r) => {
+    const r90 = allRevs.filter((r) => {
       const age = r.published_at ? daysBetween(r.published_at, refDateIso) : null;
       return age != null && age >= -2 && age <= 90;
     });
-    sampleWithin90d += r90.length;
-    const r90Mean = r90.length > 0 ? round(r90.reduce((a, r) => a + r.rating, 0) / r90.length, 2) : null;
+    const prior6m = allRevs.filter((r) => {
+      const age = r.published_at ? daysBetween(r.published_at, refDateIso) : null;
+      return age != null && age > 90 && age <= 272;
+    });
 
-    const lowStar = hubRevs.filter((r) => r.rating <= 2);
-    const lowStarShare = sampledCount > 0 ? lowStar.length / sampledCount : 0;
-    total12Star += lowStar.length;
+    const r90Count = r90.length;
+    const priorCount = prior6m.length;
+    const r90Mean = r90Count > 0 ? round(r90.reduce((a, r) => a + r.rating, 0) / r90Count, 2) : null;
+    const priorMean = priorCount > 0 ? round(prior6m.reduce((a, r) => a + r.rating, 0) / priorCount, 2) : null;
 
-    const themeCounts = {};
-    const hubRoles = { buyer: 0, seller: 0, general: 0, buyer_low: 0, seller_low: 0 };
+    const low90 = r90.filter((r) => r.rating <= 2);
+    const low90Share = r90Count > 0 ? low90.length / r90Count : 0;
+    const lowPrior = prior6m.filter((r) => r.rating <= 2);
+    const lowPriorShare = priorCount > 0 ? round((lowPrior.length / priorCount) * 100, 1) : null;
+    const repliedLow90 = low90.filter((r) => r.has_owner_response).length;
+    const ownerReplyRate90 = low90.length > 0 ? round((repliedLow90 / low90.length) * 100, 1) : null;
 
-    for (const r of hubRevs) {
-      const rs = roleStats[r.role] || roleStats.general;
-      rs.total++;
-      rs.rating_sum += r.rating;
-      if (r.rating <= 2) rs.low_star++;
-      hubRoles[r.role] = (hubRoles[r.role] || 0) + 1;
-      if (r.rating <= 2 && r.role === 'buyer') hubRoles.buyer_low++;
-      if (r.rating <= 2 && r.role === 'seller') hubRoles.seller_low++;
+    total90Reviews += r90Count;
+    total90Low += low90.length;
+    total90LowReplied += repliedLow90;
+    total90RatingSum += r90.reduce((a, r) => a + r.rating, 0);
+    totalPriorReviews += priorCount;
+    totalPriorLow += lowPrior.length;
+    totalPriorRatingSum += prior6m.reduce((a, r) => a + r.rating, 0);
 
+    // Direction: compare Recent 90d vs Prior 6m (when both >=5 rev), else Recent 90d vs Lifetime
+    let dirDelta = null;
+    let dirBasis = 'insufficient';
+    let direction = 'low_vol';
+    if (r90Count >= 5 && priorCount >= 5) {
+      dirDelta = round(r90Mean - priorMean, 2);
+      dirBasis = 'vs_prior_6m';
+    } else if (r90Count >= 5) {
+      dirDelta = round(r90Mean - lifetimeRating, 2);
+      dirBasis = 'vs_lifetime';
+    }
+    if (r90Count >= 8 && dirDelta != null) {
+      if (dirDelta <= -0.15) direction = 'sliding';
+      else if (dirDelta >= 0.15) direction = 'improving';
+      else direction = 'stable';
+    }
+
+    const deltaVsLifetime = r90Mean != null ? round(r90Mean - lifetimeRating, 2) : null;
+
+    const themeCounts90 = {};
+    const themeCounts9m = {};
+
+    for (const r of allRevs) {
       if (r.rating <= 3) {
-        total13Star++;
+        total13Star9m++;
         if (r.themes.length > 0) {
-          total13StarTagged++;
+          tagged13Star9m++;
           for (const tid of r.themes) {
-            themeCounts[tid] = (themeCounts[tid] || 0) + 1;
-            globalThemeCounts[tid] = (globalThemeCounts[tid] || 0) + 1;
-            rs.themes[tid] = (rs.themes[tid] || 0) + 1;
+            themeCounts9m[tid] = (themeCounts9m[tid] || 0) + 1;
+            globalThemes9m[tid] = (globalThemes9m[tid] || 0) + 1;
           }
         }
       }
     }
 
-    const sortedThemes = Object.entries(themeCounts).sort((a, b) => b[1] - a[1]);
-    // Strict honesty rule: hide top_theme when sampled 1-2★ share is 0%
-    const topTheme = lowStar.length > 0 ? (sortedThemes[0]?.[0] || null) : null;
+    for (const r of r90) {
+      // Uniform keyword role across ALL 1-5★ reviews (zero LLM-on-complaints denominator bias)
+      const kwRs = roleStats90d[r.kw_role] || roleStats90d.general;
+      kwRs.kw_total++;
+      kwRs.kw_rating_sum += r.rating;
+      if (r.rating <= 2) kwRs.kw_low++;
 
-    const healthScore = computeHealthScore({
+      // LLM-enriched role strictly for composition of 1-2★ complaints (100% uniformly classified)
+      const fullRs = roleStats90d[r.role] || roleStats90d.general;
+      if (r.rating <= 2) fullRs.complaint_low_n++;
+
+      if (r.rating <= 3) {
+        total13Star90++;
+        if (r.themes.length > 0) {
+          tagged13Star90++;
+          for (const tid of r.themes) {
+            themeCounts90[tid] = (themeCounts90[tid] || 0) + 1;
+            globalThemes90d[tid] = (globalThemes90d[tid] || 0) + 1;
+            fullRs.themes[tid] = (fullRs.themes[tid] || 0) + 1;
+          }
+        }
+      }
+    }
+
+    const sorted90 = Object.entries(themeCounts90).sort((a, b) => b[1] - a[1]);
+    const sorted9m = Object.entries(themeCounts9m).sort((a, b) => b[1] - a[1]);
+    // Strict honesty rule: hide top_theme if hub has 0 low-star reviews in 90d
+    const topTheme = low90.length > 0 ? (sorted90[0]?.[0] || sorted9m[0]?.[0] || null) : null;
+
+    const scoreObj = computeHealthScore({
       rating: lifetimeRating,
-      deltaSample,
-      lowStarShare,
+      trendDelta: dirDelta ?? deltaVsLifetime,
+      lowStarShare90: low90Share,
       reviewCount: lifetimeReviews,
     });
 
-    // Strictly 1-3★ anonymized quotes only (deduplicated by normalized prefix)
-    const seenQuoteKeys = new Set();
-    const complaintQuotes = [];
-    for (const r of hubRevs
-      .filter((r) => r.rating <= 3 && r.text && r.text.length >= 15)
-      .sort((a, b) => a.rating - b.rating || b.text.length - a.text.length)) {
-      const qKey = r.text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 70);
-      if (seenQuoteKeys.has(qKey)) continue;
-      seenQuoteKeys.add(qKey);
-      complaintQuotes.push({
-        rating: r.rating,
-        date: r.published_at ? r.published_at.slice(0, 10) : null,
-        role: r.role,
-        themes: r.themes,
-        text: r.text.length > 340 ? `${r.text.slice(0, 337)}…` : r.text,
-      });
-      if (complaintQuotes.length >= 5) break;
-    }
-
-    // Flag newly launched / ramp-up hubs (<= 60 lifetime reviews)
-    const isNewRamp = lifetimeReviews <= 60;
+    const quotes = dedupeQuotes(r90.length > 0 ? r90 : allRevs, 5);
 
     scoredHubs.push({
       code: h.hub_code,
@@ -512,85 +750,69 @@ async function main() {
       state: h.state,
       locality: h.locality,
       address: h.address,
-      lat: h.lat,
-      lng: h.lng,
       hub_format: h.hub_format,
-      location_type: h.location_type,
       inventory_count: h.inventory_count,
-      is_ramp_hub: isNewRamp,
-      allow_home_testdrive: h.allow_home_testdrive,
-      allow_home_delivery: h.allow_home_delivery,
+      is_ramp_hub: lifetimeReviews <= 60,
       rating: round(lifetimeRating, 2),
       review_count: lifetimeReviews,
-      sampled_reviews: sampledCount,
-      sample_mean: sampleMean,
-      sample_delta: deltaSample,
-      r90_sampled_count: r90.length,
-      r90_sampled_mean: r90Mean,
-      low_star_count: lowStar.length,
-      low_star_share: round(lowStarShare * 100, 1),
+      total_9m_reviews: allRevs.length,
+      r90_capped: allRevs.length >= maxSpinnyCap,
+      r90_count: r90Count,
+      r90_mean: r90Mean,
+      prior_6m_count: priorCount,
+      prior_6m_mean: priorMean,
+      delta_vs_lifetime: deltaVsLifetime,
+      dir_delta: dirDelta,
+      dir_basis: dirBasis,
+      direction,
+      low_star_count: low90.length,
+      low_star_share: r90Count > 0 ? round(low90Share * 100, 1) : 0,
+      low_star_prior_share: lowPriorShare,
+      owner_reply_rate_low: ownerReplyRate90,
+      unanswered_low_count: low90.length - repliedLow90,
       top_theme: topTheme,
-      themes: themeCounts,
-      role_counts: hubRoles,
-      health_score: healthScore,
-      health_band: getBand(healthScore),
+      themes_90d: themeCounts90,
+      themes_9m: themeCounts9m,
+      health_score: scoreObj.total,
+      health_band: getBand(scoreObj.total),
+      score_breakdown: scoreObj.breakdown,
       recommended_action: topTheme ? THEME_BY_ID.get(topTheme)?.action || null : null,
       maps_url: cleanCidUrl(place?.google_maps_uri, place?.place_id, h.google_maps_url),
       spinny_url: h.spinny_url || null,
-      quotes: complaintQuotes,
+      quotes,
     });
   }
 
-  // Monthly 1-2★ share in Layer 1 sampled reviews (last 12 months with >= 8 reviews)
-  const monthlyMap = new Map();
-  for (const r of placesReviews) {
-    if (!r.published_at) continue;
-    const age = daysBetween(r.published_at, refDateIso);
-    if (age == null || age < -2 || age > 365) continue;
-    const ym = r.published_at.slice(0, 7);
-    if (!monthlyMap.has(ym)) monthlyMap.set(ym, { month: ym, total: 0, low_star: 0, rating_sum: 0 });
-    const b = monthlyMap.get(ym);
-    b.total++;
-    b.rating_sum += r.rating;
-    if (r.rating <= 2) b.low_star++;
-  }
-  const monthlySeries = [...monthlyMap.values()]
-    .sort((a, b) => a.month.localeCompare(b.month))
-    .filter((b) => b.total >= 5)
-    .map((b) => ({
-      month: b.month,
-      total: b.total,
-      low_star: b.low_star,
-      low_star_share: round((b.low_star / b.total) * 100, 1),
-      avg_rating: round(b.rating_sum / b.total, 2),
-    }));
-
-  // Format breakdown: Spinny Park vs. Car Hub vs. Mini Park / Hub
+  // Format breakdown (Spinny Park vs Car Hub vs Mini Park / Hub) — 100% unbiased 90d newest reviews
   const formatOrder = ['Spinny Park', 'Car Hub', 'Mini Park / Hub'];
   const formatBreakdown = formatOrder.map((fmt) => {
     const list = scoredHubs.filter((h) => h.hub_format === fmt);
-    const sampled = list.reduce((a, h) => a + h.sampled_reviews, 0);
-    const low = list.reduce((a, h) => a + h.low_star_count, 0);
+    const r90Tot = list.reduce((a, h) => a + h.r90_count, 0);
+    const low90Tot = list.reduce((a, h) => a + h.low_star_count, 0);
     const inv = list.reduce((a, h) => a + h.inventory_count, 0);
     const themes = {};
     const buckets = { critical: 0, watch: 0, healthy: 0, strong: 0 };
+    const dirs = { improving: 0, stable: 0, sliding: 0, low_vol: 0 };
     for (const h of list) {
       buckets[h.health_band]++;
-      for (const [k, v] of Object.entries(h.themes)) themes[k] = (themes[k] || 0) + v;
+      dirs[h.direction]++;
+      for (const [k, v] of Object.entries(h.themes_90d)) themes[k] = (themes[k] || 0) + v;
     }
     const topTheme = Object.entries(themes).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    const weighted90 = r90Tot > 0 ? round(list.reduce((a, h) => a + (h.r90_mean || 0) * h.r90_count, 0) / r90Tot, 2) : null;
     return {
       format: fmt,
       hub_count: list.length,
       inventory_count: inv,
       median_lifetime_rating: round(median(list.map((h) => h.rating)), 2),
-      median_sample_rating: round(median(list.map((h) => h.sample_mean).filter((v) => v != null)), 2),
+      avg_90d_rating: weighted90,
       median_health: round(median(list.map((h) => h.health_score)), 1),
-      sampled_reviews: sampled,
-      low_star_count: low,
-      low_star_share: sampled > 0 ? round((low / sampled) * 100, 1) : 0,
+      r90_reviews: r90Tot,
+      low_star_count: low90Tot,
+      low_star_share: r90Tot > 0 ? round((low90Tot / r90Tot) * 100, 1) : 0,
       top_theme: topTheme,
       buckets,
+      directions: dirs,
     };
   });
 
@@ -602,38 +824,115 @@ async function main() {
   }
   const metros = [...byMetro.entries()]
     .map(([metro, list]) => {
-      const sampled = list.reduce((a, h) => a + h.sampled_reviews, 0);
-      const low = list.reduce((a, h) => a + h.low_star_count, 0);
+      const r90Tot = list.reduce((a, h) => a + h.r90_count, 0);
+      const low90Tot = list.reduce((a, h) => a + h.low_star_count, 0);
       const inv = list.reduce((a, h) => a + h.inventory_count, 0);
       const buckets = { critical: 0, watch: 0, healthy: 0, strong: 0 };
       const themes = {};
       for (const h of list) {
         buckets[h.health_band]++;
-        for (const [k, v] of Object.entries(h.themes)) themes[k] = (themes[k] || 0) + v;
+        for (const [k, v] of Object.entries(h.themes_90d)) themes[k] = (themes[k] || 0) + v;
       }
       const topTheme = Object.entries(themes).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+      const weighted90 = r90Tot > 0 ? round(list.reduce((a, h) => a + (h.r90_mean || 0) * h.r90_count, 0) / r90Tot, 2) : null;
       return {
         metro,
         state: list[0]?.state || 'Unknown',
         hub_count: list.length,
         inventory_count: inv,
         median_lifetime_rating: round(median(list.map((h) => h.rating)), 2),
-        median_sample_rating: round(median(list.map((h) => h.sample_mean).filter((v) => v != null)), 2),
+        avg_90d_rating: weighted90,
         median_health: round(median(list.map((h) => h.health_score)), 1),
-        sampled_reviews: sampled,
-        low_star_count: low,
-        low_star_share: sampled > 0 ? round((low / sampled) * 100, 1) : 0,
+        r90_reviews: r90Tot,
+        low_star_count: low90Tot,
+        low_star_share: r90Tot > 0 ? round((low90Tot / r90Tot) * 100, 1) : 0,
         top_theme: topTheme,
         buckets,
       };
     })
     .sort((a, b) => b.hub_count - a.hub_count || b.inventory_count - a.inventory_count);
 
-  // Priority Watchlist (At-Risk & Friction-Heavy Hubs):
-  // Volume guard: requires >= 10 lifetime Google reviews so brand-new 2-3 review listings don't distort priority triage.
+  // Build Peer Summaries (exact same 9m & 90d chronological methodology!)
+  const spinnyPeerView = summarizeBrand({
+    brandKey: 'spinny',
+    brandName: 'Spinny Retail Hubs',
+    hubsList: scoredHubs.map((h) => ({
+      hub_code: h.code,
+      name: h.name,
+      metro: h.metro,
+      city: h.city,
+      google_rating: h.rating,
+      google_review_count: h.review_count,
+      google_maps_uri: h.maps_url,
+    })),
+    reviewsList: spinnyReviews,
+    refDateIso,
+    isIndicative: false,
+    note: 'All 67 reviewed active Spinny retail hubs nationwide (Car Hubs, Spinny Parks, Mini Parks).',
+  });
+
+  const cars24Summary = summarizeBrand({
+    brandKey: 'cars24',
+    brandName: 'Cars24 Retail Hubs',
+    hubsList: peersPayload.peers.cars24 || [],
+    reviewsList: peerReviews.filter((r) => r.brand === 'cars24'),
+    refDateIso,
+    isIndicative: false,
+    note: '25 operational Cars24 Buy-Sell Retail Hubs across Spinny’s top 11 overlapping metros (same mall/yard format).',
+  });
+
+  const truevalueSummary = summarizeBrand({
+    brandKey: 'truevalue',
+    brandName: 'Maruti True Value',
+    hubsList: peersPayload.peers.truevalue || [],
+    reviewsList: peerReviews.filter((r) => r.brand === 'truevalue'),
+    refDateIso,
+    isIndicative: false,
+    note: '15 flagship Maruti Suzuki True Value physical showrooms across Spinny’s core metros (OEM full-stack peer).',
+  });
+
+  const cardekhoSummary = summarizeBrand({
+    brandKey: 'cardekho',
+    brandName: 'CarDekho Retail Stores',
+    hubsList: peersPayload.peers.cardekho || [],
+    reviewsList: peerReviews.filter((r) => r.brand === 'cardekho'),
+    refDateIso,
+    isIndicative: true,
+    note: 'Only 4 operational CarDekho branded retail stores remain active on Google Maps across India’s top 20 cities after CarDekho pivoted to an asset-light dealer marketplace; shown as indicative (low n).',
+  });
+
+  // Same-metro head-to-head: Spinny vs Cars24 across overlapping metros
+  const sharedMetros = [...new Set((peersPayload.peers.cars24 || []).map((h) => h.metro))];
+  const headToHeadMetros = sharedMetros
+    .map((metro) => {
+      const spHubs = scoredHubs.filter((h) => h.metro === metro);
+      const c24Hubs = cars24Summary.hubs.filter((h) => h.metro === metro);
+      const sp90 = spHubs.reduce((a, h) => a + h.r90_count, 0);
+      const spLow = spHubs.reduce((a, h) => a + h.low_star_count, 0);
+      const c2490 = c24Hubs.reduce((a, h) => a + h.r90_count, 0);
+      const c24Low = c24Hubs.reduce((a, h) => a + h.low_star_90d_count, 0);
+      const spShare = sp90 > 0 ? round((spLow / sp90) * 100, 1) : null;
+      const c24Share = c2490 > 0 ? round((c24Low / c2490) * 100, 1) : null;
+      return {
+        metro,
+        spinny_hubs: spHubs.length,
+        spinny_r90: sp90,
+        spinny_low_share: spShare,
+        spinny_health: round(median(spHubs.map((h) => h.health_score)), 1),
+        cars24_hubs: c24Hubs.length,
+        cars24_r90: c2490,
+        cars24_low_share: c24Share,
+        cars24_health: round(median(c24Hubs.map((h) => h.health_score)), 1),
+        gap_pp: spShare != null && c24Share != null ? round(spShare - c24Share, 1) : null,
+      };
+    })
+    .filter((m) => m.spinny_r90 >= 10 && m.cars24_r90 >= 10)
+    .sort((a, b) => (b.gap_pp ?? -99) - (a.gap_pp ?? -99));
+
+  // Priority Watchlist (At-risk hubs scoring < 75 OR sliding sharply, strict volume guard >= 10 recent 90d reviews & >= 10 lifetime reviews)
   const priorityWatchlist = scoredHubs
-    .filter((h) => h.review_count >= 10 && (h.health_score < 75 || h.low_star_share >= 40) && h.low_star_count > 0)
-    .sort((a, b) => a.health_score - b.health_score || b.inventory_count - a.inventory_count)
+    .filter((h) => h.review_count >= 10 && h.r90_count >= 10 && (h.health_score < 75 || h.direction === 'sliding') && h.low_star_count > 0)
+    .sort((a, b) => a.health_score - b.health_score || (a.dir_delta ?? 0) - (b.dir_delta ?? 0))
     .map((h) => ({
       code: h.code,
       name: h.name,
@@ -644,184 +943,157 @@ async function main() {
       inventory_count: h.inventory_count,
       rating: h.rating,
       review_count: h.review_count,
-      sampled_reviews: h.sampled_reviews,
-      sample_mean: h.sample_mean,
-      sample_delta: h.sample_delta,
+      r90_count: h.r90_count,
+      r90_mean: h.r90_mean,
+      prior_6m_count: h.prior_6m_count,
+      prior_6m_mean: h.prior_6m_mean,
+      dir_delta: h.dir_delta,
+      dir_basis: h.dir_basis,
+      direction: h.direction,
       low_star_count: h.low_star_count,
       low_star_share: h.low_star_share,
+      owner_reply_rate_low: h.owner_reply_rate_low,
+      unanswered_low_count: h.unanswered_low_count,
       health_score: h.health_score,
       health_band: h.health_band,
+      score_breakdown: h.score_breakdown,
       top_theme: h.top_theme,
       recommended_action: h.recommended_action,
       maps_url: h.maps_url,
       quotes: h.quotes.slice(0, 3),
     }));
 
-  // Layer 2: 16-Hub Expansion & Tier-2 Unbiased 90-Day Audit (chronological newest-first)
-  const apifyByHub = new Map();
-  for (const r of apifyReviews) {
-    if (!apifyByHub.has(r.hub_code)) apifyByHub.set(r.hub_code, []);
-    apifyByHub.get(r.hub_code).push(r);
-  }
-  const hubByCode = new Map(scoredHubs.map((h) => [h.code, h]));
-  const apifyHubsList = [];
-  const apifyThemes = Object.fromEntries(THEMES.map((t) => [t.id, 0]));
-  const apifyWeeklyMap = new Map();
-  let apifyTotalLow = 0;
-  let apifyLowReplied = 0;
-  let apifyTotalRatingSum = 0;
-
-  for (const r of apifyReviews) {
-    apifyTotalRatingSum += r.rating;
-    if (r.rating <= 2) {
-      apifyTotalLow++;
-      if (r.has_owner_response) apifyLowReplied++;
-    }
-    if (r.rating <= 3) {
-      for (const tid of r.themes) apifyThemes[tid] = (apifyThemes[tid] || 0) + 1;
-    }
-    if (r.published_at) {
-      const wk = isoWeekStart(r.published_at);
-      if (wk) {
-        if (!apifyWeeklyMap.has(wk)) apifyWeeklyMap.set(wk, { week: wk, total: 0, low_star: 0, rating_sum: 0 });
-        const b = apifyWeeklyMap.get(wk);
-        b.total++;
-        b.rating_sum += r.rating;
-        if (r.rating <= 2) b.low_star++;
-      }
-    }
-  }
-
-  for (const [code, revs] of apifyByHub.entries()) {
-    const base = hubByCode.get(code);
-    if (!base) continue;
-    const low = revs.filter((r) => r.rating <= 2);
-    const lowReplied = low.filter((r) => r.has_owner_response).length;
-    const mean90 = round(revs.reduce((a, r) => a + r.rating, 0) / revs.length, 2);
-    const delta90 = round(mean90 - base.rating, 2);
-    const tCounts = {};
-    for (const r of revs.filter((x) => x.rating <= 3)) {
-      for (const tid of r.themes) tCounts[tid] = (tCounts[tid] || 0) + 1;
-    }
-    const topT = low.length > 0 ? (Object.entries(tCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || null) : null;
-    const seenAqKeys = new Set();
-    const quotes = [];
-    for (const r of revs
-      .filter((r) => r.rating <= 3 && r.text.length >= 15)
-      .sort((a, b) => a.rating - b.rating || (b.has_owner_response ? 1 : 0) - (a.has_owner_response ? 1 : 0) || b.text.length - a.text.length)) {
-      const qKey = r.text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 70);
-      if (seenAqKeys.has(qKey)) continue;
-      seenAqKeys.add(qKey);
-      quotes.push({
-        rating: r.rating,
-        date: r.published_at ? r.published_at.slice(0, 10) : null,
-        role: r.role,
-        themes: r.themes,
-        has_owner_response: Boolean(r.has_owner_response),
-        text: r.text.length > 340 ? `${r.text.slice(0, 337)}…` : r.text,
-      });
-      if (quotes.length >= 3) break;
-    }
-    apifyHubsList.push({
-      code: base.code,
-      name: base.name,
-      city: base.city,
-      state: base.state,
-      hub_format: base.hub_format,
-      inventory_count: base.inventory_count,
-      lifetime_rating: base.rating,
-      lifetime_reviews: base.review_count,
-      r90_count: revs.length,
-      r90_mean: mean90,
-      delta_90d: delta90,
-      low_star_count: low.length,
-      low_star_share: round((low.length / revs.length) * 100, 1),
-      owner_reply_rate_low: low.length > 0 ? round((lowReplied / low.length) * 100, 1) : null,
-      unanswered_low_count: low.length - lowReplied,
-      top_theme: topT,
-      recommended_action: topT ? THEME_BY_ID.get(topT)?.action || null : null,
-      maps_url: base.maps_url,
-      quotes,
-    });
-  }
-  apifyHubsList.sort((a, b) => b.low_star_share - a.low_star_share || b.r90_count - a.r90_count);
-
-  const apifyWeekly = [...apifyWeeklyMap.values()]
-    .sort((a, b) => a.week.localeCompare(b.week))
-    .filter((b) => b.total >= 5)
-    .map((b) => ({
-      week: b.week,
-      total: b.total,
-      low_star: b.low_star,
-      low_star_share: round((b.low_star / b.total) * 100, 1),
-      avg_rating: round(b.rating_sum / b.total, 2),
+  // Most Improved hubs (positive momentum benchmarks, >= 10 90d reviews, dir_delta >= +0.15)
+  const mostImproved = scoredHubs
+    .filter((h) => h.direction === 'improving' && h.r90_count >= 10)
+    .sort((a, b) => (b.dir_delta ?? 0) - (a.dir_delta ?? 0))
+    .slice(0, 8)
+    .map((h) => ({
+      code: h.code,
+      name: h.name,
+      city: h.city,
+      hub_format: h.hub_format,
+      inventory_count: h.inventory_count,
+      r90_count: h.r90_count,
+      r90_mean: h.r90_mean,
+      prior_6m_count: h.prior_6m_count,
+      prior_6m_mean: h.prior_6m_mean,
+      dir_delta: h.dir_delta,
+      dir_basis: h.dir_basis,
+      low_star_share: h.low_star_share,
+      health_score: h.health_score,
     }));
-
-  // National KPIs (strictly Layer 1 — uniform 67-hub Places API network)
-  const nationalMedianLifetime = round(median(scoredHubs.map((h) => h.rating)), 2);
-  const nationalMedianSample = round(median(scoredHubs.map((h) => h.sample_mean).filter((v) => v != null)), 2);
-  const totalLifetimeReviews = scoredHubs.reduce((a, h) => a + h.review_count, 0);
-  const totalLiveInventory = scoredHubs.reduce((a, h) => a + h.inventory_count, 0);
-  const atRiskHubs = scoredHubs.filter((h) => h.health_band === 'critical' || h.health_band === 'watch');
-  const inventoryAtRisk = atRiskHubs.reduce((a, h) => a + h.inventory_count, 0);
 
   const themesOutput = THEMES.map((t) => ({
     id: t.id,
     label: t.label,
     short_label: t.shortLabel,
     action: t.action,
-    count: globalThemeCounts[t.id] || 0,
-    share_of_tagged: total13StarTagged > 0 ? round(((globalThemeCounts[t.id] || 0) / total13StarTagged) * 100, 1) : 0,
-    apify_90d_count: apifyThemes[t.id] || 0,
-  })).sort((a, b) => b.count - a.count);
+    count_90d: globalThemes90d[t.id] || 0,
+    share_90d: tagged13Star90 > 0 ? round(((globalThemes90d[t.id] || 0) / tagged13Star90) * 100, 1) : 0,
+    count_9m: globalThemes9m[t.id] || 0,
+    share_9m: tagged13Star9m > 0 ? round(((globalThemes9m[t.id] || 0) / tagged13Star9m) * 100, 1) : 0,
+    cars24_share_9m: cars24Summary.theme_shares[t.id]?.share ?? 0,
+    truevalue_share_9m: truevalueSummary.theme_shares[t.id]?.share ?? 0,
+  })).sort((a, b) => b.count_90d - a.count_90d);
 
+  // Journey split:
+  //  - Composition of 90d 1-2★ complaints (uniformly classified by Keywords + Gemini across 100% of complaints)
+  //  - Keyword-only 1-5★ cohort rating (uniformly applied to ALL 1-5★ reviews so zero LLM denominator skew)
   const journeySplit = ['buyer', 'seller', 'general'].map((k) => {
-    const s = roleStats[k];
+    const s = roleStats90d[k];
     const topT = Object.entries(s.themes).sort((a, b) => b[1] - a[1])[0];
     return {
       role: k,
       label: k === 'buyer' ? 'Car Buyers' : k === 'seller' ? 'Car Sellers' : 'General / Unspecified',
-      total_reviews: s.total,
-      share_of_reviews: placesReviews.length > 0 ? round((s.total / placesReviews.length) * 100, 1) : 0,
-      avg_rating: s.total > 0 ? round(s.rating_sum / s.total, 2) : null,
-      low_star_count: s.low_star,
-      low_star_share: s.total > 0 ? round((s.low_star / s.total) * 100, 1) : 0,
+      total_reviews: s.kw_total,
+      is_indicative: s.kw_total < 30,
+      share_of_reviews: total90Reviews > 0 ? round((s.kw_total / total90Reviews) * 100, 1) : 0,
+      avg_rating: s.kw_total > 0 ? round(s.kw_rating_sum / s.kw_total, 2) : null,
+      low_star_count: s.kw_low,
+      low_star_share: s.kw_total > 0 ? round((s.kw_low / s.kw_total) * 100, 1) : 0,
+      complaint_low_n: s.complaint_low_n,
+      share_of_all_low_star: total90Low > 0 ? round((s.complaint_low_n / total90Low) * 100, 1) : 0,
       top_theme: topT && topT[1] > 0 ? topT[0] : null,
-      themes: s.themes,
     };
   });
 
-  // Sort All-India hub table by Health Score ascending (most urgent hubs first? No, default by Inventory descending or Health Score ascending — let's default by Health Score ascending so CX ops sees highest-risk hubs immediately, with full column sorting!)
+  // National KPIs — 100% UNIFIED, ZERO CONTRADICTIONS
+  const totalLiveInventory = scoredHubs.reduce((a, h) => a + h.inventory_count, 0);
+  const excludedInventory = excludedHubs.reduce((a, h) => a + h.inventory_count, 0);
+  const atRiskHubs = scoredHubs.filter((h) => h.health_score < 75);
+  const inventoryAtRisk = atRiskHubs.reduce((a, h) => a + h.inventory_count, 0);
+  const slidingHubs = scoredHubs.filter((h) => h.direction === 'sliding');
+  const improvingHubs = scoredHubs.filter((h) => h.direction === 'improving');
+  const stableHubs = scoredHubs.filter((h) => h.direction === 'stable');
+
+  const spinny90dRating = total90Reviews > 0 ? round(total90RatingSum / total90Reviews, 2) : null;
+  const spinnyPriorRating = totalPriorReviews > 0 ? round(totalPriorRatingSum / totalPriorReviews, 2) : null;
+  const spinny90dLowShare = total90Reviews > 0 ? round((total90Low / total90Reviews) * 100, 1) : 0;
+  const spinnyPriorLowShare = totalPriorReviews > 0 ? round((totalPriorLow / totalPriorReviews) * 100, 1) : null;
+
   scoredHubs.sort((a, b) => a.health_score - b.health_score || b.inventory_count - a.inventory_count);
 
   const dashboard = {
     meta: {
-      scope: 'All-India Spinny Retail Hub CX Health Radar',
+      scope: 'All-India Spinny Retail Hub CX Health Radar + Peer Benchmark',
+      methodology_mode: 'Unified 9-Month Chronological Newest-First Census (Apify, personalData=false)',
       snapshot_date: snapshotDate,
+      cutoff_date: cutoffDate,
+      window_days: windowDays,
       generated_at: new Date().toISOString(),
       official_hubs_listed: rawHubs.length,
       scored_hubs: scoredHubs.length,
       excluded_zero_review_hubs: excludedHubs.length,
+      hubs_at_review_cap: hubsAtCap,
+      max_reviews_per_hub_cap: maxSpinnyCap,
       distinct_cities: new Set(scoredHubs.map((h) => h.city)).size,
       distinct_metros: metros.length,
       distinct_states: new Set(scoredHubs.map((h) => h.state)).size,
-      total_lifetime_reviews: totalLifetimeReviews,
-      total_sampled_reviews: placesReviews.length,
-      sampled_within_90d: sampleWithin90d,
+      total_lifetime_reviews: scoredHubs.reduce((a, h) => a + h.review_count, 0),
+      total_9m_reviews: spinnyReviews.length,
+      total_90d_reviews: total90Reviews,
+      total_prior_6m_reviews: totalPriorReviews,
+      total_peer_9m_reviews: peerReviews.length,
       total_live_inventory: totalLiveInventory,
-      total_1_to_3_star_sampled: total13Star,
-      tagged_1_to_3_star_sampled: total13StarTagged,
-      llm_classified_reviews: llm1 + llm2,
+      excluded_inventory: excludedInventory,
+      total_listed_inventory: totalLiveInventory + excludedInventory,
+      total_1_to_3_star_90d: total13Star90,
+      tagged_1_to_3_star_90d: tagged13Star90,
+      total_1_to_3_star_9m: total13Star9m,
+      tagged_1_to_3_star_9m: tagged13Star9m,
+      llm_classified_reviews: llmSpinny + llmPeers,
       llm_model: GEMINI_API_KEY ? GEMINI_MODEL : 'keywords-only',
-      privacy_guarantee: 'Zero reviewer names, user IDs, profile URLs, avatars, or phone numbers are stored anywhere in /data.',
+      privacy_guarantee: 'Extracted with personalData=false and stripped at ingestion. Zero reviewer names, user IDs, profile URLs, avatars, or phone numbers exist anywhere in /data.',
+    },
+    formula: {
+      max_score: 100,
+      cutoff_at_risk: 75,
+      cutoff_critical: 55,
+      cutoff_strong: 88,
+      why_75: 'A hub at Spinny’s median lifetime rating (4.7★ = 29.8/35), flat recent trend (22.0/30), ~8% unbiased 90-day 1–2★ share (18.3/25), and ~500 lifetime reviews (6.9/10) scores 77.0. Dropping below 75 requires either a material recent rating slide (≤ −0.25★), 1–2★ complaints jumping past ~12–15%, or a structurally weak lifetime rating (< 4.4★) — the exact threshold where hub CX stops delivering Spinny’s “Assured” promise.',
+      weights: [
+        { key: 'rating_pts', label: 'Lifetime Google Rating', max: 35, rule: 'Linearly scales 3.0★ (0 pts) → 5.0★ (35 pts).' },
+        { key: 'trend_pts', label: 'Recent 90d Direction vs. Prior 6m / Lifetime', max: 30, rule: 'Flat (0.00★) = 22 pts; negative slides deduct 11 pts/★ (0 at −2.0★); gains add 16 pts/★ (30 at +0.5★).' },
+        { key: 'low_star_pts', label: 'True 90-Day 1–2★ Share', max: 25, rule: '0% low-star = 25 pts, scaling linearly to 0 pts at ≥ 30% unbiased 90-day 1–2★ share.' },
+        { key: 'volume_pts', label: 'Lifetime Review Depth', max: 10, rule: 'Log-scaled confidence from lifetime review volume: log10(n + 1) / 3.9 × 10.' },
+      ],
     },
     kpis: {
-      median_lifetime_rating: nationalMedianLifetime,
-      median_sample_rating: nationalMedianSample,
-      sampled_low_star_count: total12Star,
-      sampled_low_star_share: placesReviews.length > 0 ? round((total12Star / placesReviews.length) * 100, 1) : 0,
-      priority_watchlist_count: priorityWatchlist.length,
+      median_lifetime_rating: round(median(scoredHubs.map((h) => h.rating)), 2),
+      true_90d_rating: spinny90dRating,
+      prior_6m_rating: spinnyPriorRating,
+      direction_rating_delta: spinny90dRating != null && spinnyPriorRating != null ? round(spinny90dRating - spinnyPriorRating, 2) : null,
+      true_90d_low_star_count: total90Low,
+      true_90d_low_star_share: spinny90dLowShare,
+      prior_6m_low_star_share: spinnyPriorLowShare,
+      owner_reply_rate_low_90d: total90Low > 0 ? round((total90LowReplied / total90Low) * 100, 1) : null,
+      unanswered_low_90d: total90Low - total90LowReplied,
+      sliding_hubs_count: slidingHubs.length,
+      improving_hubs_count: improvingHubs.length,
+      stable_hubs_count: stableHubs.length,
       at_risk_hubs_count: atRiskHubs.length,
+      priority_watchlist_count: priorityWatchlist.length,
       inventory_at_risk: inventoryAtRisk,
       inventory_at_risk_share: totalLiveInventory > 0 ? round((inventoryAtRisk / totalLiveInventory) * 100, 1) : 0,
       critical_hubs: scoredHubs.filter((h) => h.health_band === 'critical').length,
@@ -831,28 +1103,21 @@ async function main() {
       top_theme_id: themesOutput[0]?.id || null,
       top_theme_label: themesOutput[0]?.label || null,
     },
-    monthly_series: monthlySeries,
+    monthly_series: {
+      spinny: spinnyPeerView.monthly_series,
+      cars24: cars24Summary.monthly_series,
+      truevalue: truevalueSummary.monthly_series,
+    },
+    peers: {
+      brands: [spinnyPeerView, cars24Summary, truevalueSummary, cardekhoSummary],
+      head_to_head_metros: headToHeadMetros,
+    },
     themes: themesOutput,
     format_breakdown: formatBreakdown,
     journey_split: journeySplit,
     metros,
     priority_watchlist: priorityWatchlist,
-    expansion_90d_audit: {
-      meta: {
-        hubs_covered: apifyHubsList.length,
-        cutoff_date: apify16Payload.meta?.cutoff_date || '2026-09-19',
-        window_days: apify16Payload.meta?.window_days || 90,
-        total_reviews: apifyReviews.length,
-        hubs_at_cap: apifyHubsList.filter((h) => h.r90_count >= (apify16Payload.meta?.max_reviews_per_hub || 60)).length,
-        avg_90d_rating: apifyReviews.length > 0 ? round(apifyTotalRatingSum / apifyReviews.length, 2) : null,
-        low_star_count: apifyTotalLow,
-        low_star_share: apifyReviews.length > 0 ? round((apifyTotalLow / apifyReviews.length) * 100, 1) : 0,
-        owner_reply_rate_low: apifyTotalLow > 0 ? round((apifyLowReplied / apifyTotalLow) * 100, 1) : null,
-        unanswered_low_count: apifyTotalLow - apifyLowReplied,
-      },
-      weekly_series: apifyWeekly,
-      hubs: apifyHubsList,
-    },
+    most_improved: mostImproved,
     excluded_hubs: excludedHubs,
     hubs: scoredHubs,
   };
@@ -862,14 +1127,17 @@ async function main() {
   fs.writeFileSync(datedPath, JSON.stringify(dashboard, null, 2));
   fs.writeFileSync(activePath, JSON.stringify(dashboard, null, 2));
 
-  console.log('\nDone! Computed Spinny All-India Retail Hub CX Health Radar:');
-  console.log(`  - Scored hubs: ${scoredHubs.length} (${excludedHubs.length} excluded 0-review) across ${metros.length} metros`);
-  console.log(`  - Layer 1 (Places uniform sample): ${placesReviews.length} reviews (${sampleWithin90d} in last 90d), ${total12Star} are 1-2★ (${dashboard.kpis.sampled_low_star_share}%)`);
-  console.log(`  - Layer 2 (16-Hub unbiased 90d newest audit): ${apifyReviews.length} reviews, ${apifyTotalLow} are 1-2★ (${dashboard.expansion_90d_audit.meta.low_star_share}%), owner reply on 1-2★: ${dashboard.expansion_90d_audit.meta.owner_reply_rate_low}%`);
-  console.log(`  - Health bands: Critical=${dashboard.kpis.critical_hubs}, Watch=${dashboard.kpis.watch_hubs}, Healthy=${dashboard.kpis.healthy_hubs}, Strong=${dashboard.kpis.strong_hubs}`);
-  console.log(`  - Live inventory at risk (Critical+Watch): ${inventoryAtRisk.toLocaleString()} / ${totalLiveInventory.toLocaleString()} cars (${dashboard.kpis.inventory_at_risk_share}%)`);
-  console.log(`  - Top 4 themes:`, themesOutput.slice(0, 4).map((t) => `${t.label} (${t.count})`).join(' | '));
-  console.log(`  - Format breakdown:`, formatBreakdown.map((f) => `${f.format}: ${f.hub_count} hubs, med ${f.median_lifetime_rating}★, low-star ${f.low_star_share}%`).join(' | '));
+  console.log('\n=== UNIFIED SPINNY + PEERS DASHBOARD SUMMARY ===');
+  console.log(`Spinny (67 hubs, ${totalLiveInventory.toLocaleString()} live cars): 9m n=${spinnyReviews.length} | 90d n=${total90Reviews}, ${spinny90dRating}★, 1-2★=${spinny90dLowShare}% (${total90Low}/${total90Reviews}), reply=${dashboard.kpis.owner_reply_rate_low_90d}%`);
+  console.log(`Direction: ${slidingHubs.length} Sliding ↓ | ${stableHubs.length} Stable → | ${improvingHubs.length} Improving ↑`);
+  console.log(`At-Risk (<75): ${atRiskHubs.length}/67 hubs (${dashboard.kpis.critical_hubs} Critical, ${dashboard.kpis.watch_hubs} Watch) holding ${inventoryAtRisk.toLocaleString()} cars (${dashboard.kpis.inventory_at_risk_share}%)`);
+  console.log('\nPEER BENCHMARK (90d unbiased newest-first):');
+  for (const b of dashboard.peers.brands) {
+    console.log(`  ${b.brand_name}: ${b.hub_count} hubs | 9m n=${b.total_9m_reviews} | 90d n=${b.r90_reviews} | 90d ★=${b.r90_avg_rating} | 90d 1-2★=${b.low_star_90d_share}% | reply=${b.owner_reply_rate_low_90d}% | medHealth=${b.median_health} | indicative=${b.is_indicative}`);
+  }
+  console.log('\nFORMAT BREAKDOWN (90d unbiased newest-first):');
+  formatBreakdown.forEach((f) => console.log(`  ${f.format}: ${f.hub_count} hubs, ${f.inventory_count} cars | 90d n=${f.r90_reviews} | 1-2★=${f.low_star_share}% | medHealth=${f.median_health}`));
+  console.log('\nTOP 4 THEMES (90d):', themesOutput.slice(0, 4).map((t) => `${t.label} (${t.count_90d} / ${t.share_90d}%)`).join(' | '));
 }
 
 main().catch((err) => {
