@@ -437,8 +437,8 @@
           <td class="num mono">${b.hub_count}</td>
           <td class="num mono">${fmtNum(b.r90_reviews)}</td>
           <td class="num mono">${fmtNum(b.total_9m_reviews)}</td>
-          <td class="num mono"><strong>${fmtStar(b.r90_avg_rating)}</strong></td>
-          <td class="num mono ${b.low_star_90d_share >= 12 ? 'text-danger' : ''}">${fmtPct(b.low_star_90d_share)} <span style="font-size:10.5px;color:var(--text-subtle);">(${b.low_star_90d_count})</span></td>
+          <td class="num mono">${b.is_indicative ? `<span class="delta-flat" title="Suppressed due to small sample (n=${b.r90_reviews})">Suppressed (n=${b.r90_reviews})</span>` : `<strong>${fmtStar(b.r90_avg_rating)}</strong>`}</td>
+          <td class="num mono ${!b.is_indicative && b.low_star_90d_share >= 12 ? 'text-danger' : ''}">${b.is_indicative ? `<span class="delta-flat">Suppressed (${b.low_star_90d_count}/${b.r90_reviews})</span>` : `${fmtPct(b.low_star_90d_share)} <span style="font-size:10.5px;color:var(--text-subtle);">(${b.low_star_90d_count})</span>`}</td>
           <td class="num mono">${b.direction_rating_delta == null ? '—' : `<span class="${b.direction_rating_delta <= -0.1 ? 'delta-neg' : b.direction_rating_delta >= 0.1 ? 'delta-pos' : 'delta-flat'}">${b.direction_rating_delta >= 0 ? '+' : ''}${b.direction_rating_delta.toFixed(2)}★</span>`}</td>
           <td class="num mono">${b.owner_reply_rate_low_90d == null ? '—' : fmtPct(b.owner_reply_rate_low_90d)}</td>
           <td class="num">${bandPill(b.median_health)}</td>
@@ -633,12 +633,12 @@
         (j) => `
         <div class="journey-row">
           <div class="journey-row-top">
-            <span class="journey-title">${esc(j.label)} ${j.is_indicative ? '<span class="indicative-badge">Indicative · low n</span>' : ''}</span>
+            <span class="journey-title">${esc(j.label)} ${j.is_indicative ? '<span class="indicative-badge">Rate suppressed · n &lt; 30</span>' : ''}</span>
             <span class="chip mono">${j.share_of_all_low_star}% of all 1–2★ (n=${j.complaint_low_n})</span>
           </div>
           <div class="journey-metrics">
             <span>Explicit Keyword Cohort: <strong class="mono">n = ${fmtNum(j.total_reviews)}</strong> (${j.share_of_reviews}% of 90d)</span>
-            <span>Cohort 1–2★: <strong class="mono ${j.low_star_share >= 15 ? 'text-danger' : 'text-strong'}">${fmtPct(j.low_star_share)}</strong> (${j.low_star_count}/${j.total_reviews})</span>
+            <span>Cohort 1–2★: ${j.is_indicative ? `<span class="delta-flat mono">Suppressed (n=${j.total_reviews} &lt; 30)</span>` : `<strong class="mono ${j.low_star_share >= 15 ? 'text-danger' : 'text-strong'}">${fmtPct(j.low_star_share)}</strong> (${j.low_star_count}/${j.total_reviews})`}</span>
             <span>#1 Driver: ${themePill(j.top_theme)}</span>
           </div>
         </div>
