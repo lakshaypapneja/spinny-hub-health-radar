@@ -287,6 +287,92 @@ body {
   border-color: var(--spinny-plum-border);
 }
 
+.kpi-card-action {
+  background: linear-gradient(180deg, #ffffff 0%, #fff5f7 100%);
+  border-color: #fecdd3;
+  cursor: pointer;
+  transition: transform 0.14s, box-shadow 0.14s, border-color 0.14s;
+}
+
+.kpi-card-action:hover {
+  transform: translateY(-2px);
+  border-color: var(--spinny-crimson);
+  box-shadow: 0 4px 12px rgba(237, 38, 79, 0.14);
+}
+
+.tag-danger {
+  background: var(--critical-bg);
+  color: var(--critical);
+}
+
+/* Landing Same-Format Peer Benchmark Strip */
+.peer-landing-card {
+  border-left: 4px solid var(--spinny-plum);
+}
+
+.peer-landing-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.peer-tile {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.peer-tile-alert {
+  background: #fff8f9;
+  border-color: #fecdd3;
+}
+
+.peer-tile-good {
+  background: #f2fdf7;
+  border-color: #bbf7d0;
+}
+
+.peer-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.peer-tile-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--spinny-plum);
+}
+
+.peer-tile-stat {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.peer-tile-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+@media (max-width: 1100px) {
+  .peer-landing-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .peer-landing-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .kpi-header {
   display: flex;
   align-items: center;

@@ -5,7 +5,7 @@
     "snapshot_date": "2026-12-18",
     "cutoff_date": "2026-03-23",
     "window_days": 270,
-    "generated_at": "2026-12-18T07:50:29.350Z",
+    "generated_at": "2026-12-19T08:05:55.529Z",
     "official_hubs_listed": 68,
     "scored_hubs": 67,
     "excluded_zero_review_hubs": 1,
@@ -2702,6 +2702,47 @@
             "maps_url": "https://maps.google.com/?cid=4127289936732363382"
           }
         ]
+      }
+    ],
+    "same_format_comparison": [
+      {
+        "format_label": "Mall / Urban Car Hubs",
+        "spinny_hubs": 37,
+        "spinny_cars": 5706,
+        "spinny_r90": 1845,
+        "spinny_low_share": 12.7,
+        "spinny_health": 69.8,
+        "cars24_hubs": 14,
+        "cars24_r90": 733,
+        "cars24_low_share": 9,
+        "cars24_health": 78.5,
+        "gap_pp": 3.7
+      },
+      {
+        "format_label": "Parks / Standalone Yards",
+        "spinny_hubs": 18,
+        "spinny_cars": 2910,
+        "spinny_r90": 787,
+        "spinny_low_share": 9.5,
+        "spinny_health": 78.5,
+        "cars24_hubs": 11,
+        "cars24_r90": 567,
+        "cars24_low_share": 11.1,
+        "cars24_health": 73.7,
+        "gap_pp": -1.6
+      },
+      {
+        "format_label": "All Retail Hubs Combined",
+        "spinny_hubs": 67,
+        "spinny_cars": 9247,
+        "spinny_r90": 2942,
+        "spinny_low_share": 11.1,
+        "spinny_health": 75.9,
+        "cars24_hubs": 25,
+        "cars24_r90": 1300,
+        "cars24_low_share": 9.9,
+        "cars24_health": 77.3,
+        "gap_pp": 1.2
       }
     ],
     "head_to_head_metros": [

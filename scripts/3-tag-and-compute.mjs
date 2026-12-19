@@ -901,6 +901,81 @@ async function main() {
     note: 'Only 4 operational CarDekho branded retail stores remain active on Google Maps across India’s top 20 cities after CarDekho pivoted to an asset-light dealer marketplace; shown as indicative (low n).',
   });
 
+  // Same-format split: Spinny vs Cars24 (Mall/Urban Hubs vs Parks/Standalone Yards)
+  const isCars24Mall = (h) =>
+    /\b(mall|tower|metro|basement|floor|shop|building|plaza|centre|center|complex)\b/i.test(`${h.name} ${h.address || ''}`);
+  const c24PeerMetaByCode = new Map((peersPayload.peers.cars24 || []).map((h) => [h.hub_code, h]));
+  const c24MallHubs = cars24Summary.hubs.filter((h) => isCars24Mall(c24PeerMetaByCode.get(h.code) || h));
+  const c24YardHubs = cars24Summary.hubs.filter((h) => !isCars24Mall(c24PeerMetaByCode.get(h.code) || h));
+
+  const aggPeerSlice = (list) => {
+    const r90 = list.reduce((a, h) => a + h.r90_count, 0);
+    const low = list.reduce((a, h) => a + h.low_star_90d_count, 0);
+    return {
+      hubs: list.length,
+      r90_reviews: r90,
+      low_star_count: low,
+      low_star_share: r90 > 0 ? round((low / r90) * 100, 1) : null,
+      median_health: round(median(list.map((h) => h.health_score)), 1),
+    };
+  };
+
+  const spCarHubFmt = formatBreakdown.find((f) => f.format === 'Car Hub') || {};
+  const spParkFmt = formatBreakdown.find((f) => f.format === 'Spinny Park') || {};
+  const c24MallStats = aggPeerSlice(c24MallHubs);
+  const c24YardStats = aggPeerSlice(c24YardHubs);
+
+  const sameFormatComparison = [
+    {
+      format_label: 'Mall / Urban Car Hubs',
+      spinny_hubs: spCarHubFmt.hub_count || 0,
+      spinny_cars: spCarHubFmt.inventory_count || 0,
+      spinny_r90: spCarHubFmt.r90_reviews || 0,
+      spinny_low_share: spCarHubFmt.low_star_share ?? null,
+      spinny_health: spCarHubFmt.median_health ?? null,
+      cars24_hubs: c24MallStats.hubs,
+      cars24_r90: c24MallStats.r90_reviews,
+      cars24_low_share: c24MallStats.low_star_share,
+      cars24_health: c24MallStats.median_health,
+      gap_pp:
+        spCarHubFmt.low_star_share != null && c24MallStats.low_star_share != null
+          ? round(spCarHubFmt.low_star_share - c24MallStats.low_star_share, 1)
+          : null,
+    },
+    {
+      format_label: 'Parks / Standalone Yards',
+      spinny_hubs: spParkFmt.hub_count || 0,
+      spinny_cars: spParkFmt.inventory_count || 0,
+      spinny_r90: spParkFmt.r90_reviews || 0,
+      spinny_low_share: spParkFmt.low_star_share ?? null,
+      spinny_health: spParkFmt.median_health ?? null,
+      cars24_hubs: c24YardStats.hubs,
+      cars24_r90: c24YardStats.r90_reviews,
+      cars24_low_share: c24YardStats.low_star_share,
+      cars24_health: c24YardStats.median_health,
+      gap_pp:
+        spParkFmt.low_star_share != null && c24YardStats.low_star_share != null
+          ? round(spParkFmt.low_star_share - c24YardStats.low_star_share, 1)
+          : null,
+    },
+    {
+      format_label: 'All Retail Hubs Combined',
+      spinny_hubs: spinnyPeerView.hub_count,
+      spinny_cars: scoredHubs.reduce((a, h) => a + h.inventory_count, 0),
+      spinny_r90: spinnyPeerView.r90_reviews,
+      spinny_low_share: spinnyPeerView.low_star_90d_share,
+      spinny_health: spinnyPeerView.median_health,
+      cars24_hubs: cars24Summary.hub_count,
+      cars24_r90: cars24Summary.r90_reviews,
+      cars24_low_share: cars24Summary.low_star_90d_share,
+      cars24_health: cars24Summary.median_health,
+      gap_pp:
+        spinnyPeerView.low_star_90d_share != null && cars24Summary.low_star_90d_share != null
+          ? round(spinnyPeerView.low_star_90d_share - cars24Summary.low_star_90d_share, 1)
+          : null,
+    },
+  ];
+
   // Same-metro head-to-head: Spinny vs Cars24 across overlapping metros
   const sharedMetros = [...new Set((peersPayload.peers.cars24 || []).map((h) => h.metro))];
   const headToHeadMetros = sharedMetros
@@ -1110,6 +1185,7 @@ async function main() {
     },
     peers: {
       brands: [spinnyPeerView, cars24Summary, truevalueSummary, cardekhoSummary],
+      same_format_comparison: sameFormatComparison,
       head_to_head_metros: headToHeadMetros,
     },
     themes: themesOutput,

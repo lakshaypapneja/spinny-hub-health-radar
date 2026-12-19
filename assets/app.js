@@ -98,12 +98,25 @@
     `;
   }
 
+  function fmtHumanDate(iso) {
+    if (!iso) return '—';
+    const d = new Date(`${iso}T00:00:00Z`);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  }
+
   function renderHeaderAndKpis() {
     const { meta, kpis, peers, themes, formula } = DATA;
-    const spinnyB = peers.brands.find((b) => b.brand === 'spinny') || {};
     const cars24B = peers.brands.find((b) => b.brand === 'cars24') || {};
     const mtvB = peers.brands.find((b) => b.brand === 'truevalue') || {};
+    const cdkB = peers.brands.find((b) => b.brand === 'cardekho') || {};
+    const sf = peers.same_format_comparison || [];
+    const mallRow = sf[0] || {};
+    const parkRow = sf[1] || {};
+    const humanDate = fmtHumanDate(meta.snapshot_date);
 
+    $('hero-snapshot-badge').textContent = `Snapshot: ${humanDate} · ${meta.scored_hubs} Hubs vs. Cars24 & Peers`;
+    $('hero-date-inline').textContent = humanDate;
     $('pull-date').textContent = meta.snapshot_date;
     $('meta-hubs').textContent = `${meta.scored_hubs} scored`;
     $('meta-inventory').textContent = `${fmtNum(meta.total_live_inventory)} cars`;
@@ -113,20 +126,24 @@
     $('count-watchlist').textContent = kpis.priority_watchlist_count;
     $('count-metros').textContent = `${meta.distinct_metros} Metros`;
 
+    // KPI #1: Lead with concrete unanswered 1-2★ count (ops head can fix this week!)
+    $('kpi-unanswered').textContent = `${kpis.unanswered_low_90d} open`;
+    $('kpi-unanswered-sub').textContent = `${kpis.unanswered_low_90d} of ${kpis.true_90d_low_star_count} 90d 1–2★ unanswered (${kpis.owner_reply_rate_low_90d}% replied) · Click to filter →`;
+
+    // KPI #2: Same-format Mall Hub Gap vs Cars24
+    const mallGap = mallRow.gap_pp;
+    const peerEl = $('kpi-peer-gap');
+    if (mallGap != null) {
+      peerEl.textContent = mallGap > 0 ? `+${mallGap}pp worse` : `${mallGap}pp better`;
+      peerEl.className = `kpi-value mono ${mallGap > 0.5 ? 'text-danger' : 'text-strong'}`;
+    }
+    $('kpi-peer-gap-sub').textContent = `Spinny Car Hubs ${mallRow.spinny_low_share}% (n=${fmtNum(mallRow.spinny_r90)}) vs Cars24 Malls ${mallRow.cars24_low_share}% (n=${fmtNum(mallRow.cars24_r90)})`;
+
+    // KPI #3: Single unified unbiased 90d 1-2★ share
     $('kpi-lowstar').textContent = fmtPct(kpis.true_90d_low_star_share);
     $('kpi-lowstar-sub').textContent = `${kpis.true_90d_low_star_count} / ${fmtNum(meta.total_90d_reviews)} newest 90d reviews · avg ${kpis.true_90d_rating}★`;
 
-    const peerGapPp =
-      spinnyB.low_star_90d_share != null && cars24B.low_star_90d_share != null
-        ? Number((spinnyB.low_star_90d_share - cars24B.low_star_90d_share).toFixed(1))
-        : null;
-    const peerEl = $('kpi-peer-gap');
-    if (peerGapPp != null) {
-      peerEl.textContent = `${peerGapPp > 0 ? '+' : ''}${peerGapPp}pp vs Cars24`;
-      peerEl.className = `kpi-value mono ${peerGapPp > 0.5 ? 'text-danger' : peerGapPp < -0.5 ? 'text-strong' : 'text-plum'}`;
-    }
-    $('kpi-peer-gap-sub').textContent = `Cars24 ${cars24B.low_star_90d_share}% (n=${fmtNum(cars24B.r90_reviews)}) · True Value ${mtvB.low_star_90d_share}% (n=${fmtNum(mtvB.r90_reviews)})`;
-
+    // KPI #4: Hub Direction
     const dirDeltaStr =
       kpis.direction_rating_delta != null
         ? `${kpis.direction_rating_delta >= 0 ? '+' : ''}${kpis.direction_rating_delta.toFixed(2)}★ vs prior 6m`
@@ -134,20 +151,42 @@
     $('kpi-direction').textContent = `${kpis.sliding_hubs_count}↓ / ${kpis.improving_hubs_count}↑`;
     $('kpi-direction-sub').textContent = `Sliding vs. improving hubs · ${dirDeltaStr} (n=${fmtNum(meta.total_prior_6m_reviews)} prior)`;
 
-    $('kpi-reply').textContent = fmtPct(kpis.owner_reply_rate_low_90d);
-    $('kpi-reply-sub').textContent = `${kpis.true_90d_low_star_count - kpis.unanswered_low_90d}/${kpis.true_90d_low_star_count} 1–2★ replied · ${kpis.unanswered_low_90d} open`;
-
+    // KPI #5: Snapshot-stamped At-Risk Inventory
+    $('kpi-inv-date-tag').textContent = humanDate;
     $('kpi-inv-risk').textContent = `${fmtNum(kpis.inventory_at_risk)} cars`;
-    $('kpi-inv-risk-sub').textContent = `${kpis.inventory_at_risk_share}% of ${fmtNum(meta.total_live_inventory)} cars in ${kpis.at_risk_hubs_count}/${meta.scored_hubs} hubs <75`;
+    $('kpi-inv-risk-sub').textContent = `As of ${humanDate} · ${kpis.inventory_at_risk_share}% of ${fmtNum(meta.total_live_inventory)} cars in ${kpis.at_risk_hubs_count} hubs <75 (moves daily)`;
 
     const top1 = themes[0];
     const top2 = themes[1];
     $('kpi-insight-note').innerHTML = `
-      <strong>Executive Takeaway (n = ${fmtNum(meta.total_90d_reviews)} unbiased 90-day reviews across all ${meta.scored_hubs} hubs):</strong>
-      Spinny’s true newest-first 90-day 1–2★ rate is <strong>${kpis.true_90d_low_star_share}%</strong> (${kpis.true_90d_low_star_count}/${fmtNum(meta.total_90d_reviews)}, avg <strong>${kpis.true_90d_rating}★</strong>)
-      vs. <strong>Cars24 Hubs at ${cars24B.low_star_90d_share}%</strong> (n = ${fmtNum(cars24B.r90_reviews)}) and <strong>Maruti True Value at ${mtvB.low_star_90d_share}%</strong> (n = ${fmtNum(mtvB.r90_reviews)}).
-      <strong>${kpis.sliding_hubs_count} Spinny hubs are sliding</strong> (↓) vs. ${kpis.improving_hubs_count} improving (↑), with <strong>${fmtNum(kpis.inventory_at_risk)} live cars (${kpis.inventory_at_risk_share}%)</strong> sitting in ${kpis.at_risk_hubs_count} hubs scoring under 75 — led by
-      <strong>${esc(top1?.label)}</strong> (${top1?.share_90d}%, n = ${top1?.count_90d}) and <strong>${esc(top2?.label)}</strong> (${top2?.share_90d}%, n = ${top2?.count_90d}).
+      <strong>Executive Takeaway (Snapshot ${esc(humanDate)} · n = ${fmtNum(meta.total_90d_reviews)} unbiased 90d reviews):</strong>
+      <strong>${kpis.unanswered_low_90d} recent 1–2★ reviews remain unanswered</strong> across Spinny’s 67 hubs — an immediate fix this week.
+      At the exact same format, Spinny’s <strong>Mall/Urban Car Hubs (${mallRow.spinny_hubs})</strong> run <strong>+${mallRow.gap_pp}pp worse than Cars24 Mall Hubs</strong> (${mallRow.spinny_low_share}% vs ${mallRow.cars24_low_share}% 1–2★), whereas <strong>Spinny Parks (${parkRow.spinny_hubs})</strong> beat Cars24 Yards by <strong>${Math.abs(parkRow.gap_pp)}pp</strong> (${parkRow.spinny_low_share}% vs ${parkRow.cars24_low_share}%).
+      <strong>${fmtNum(kpis.inventory_at_risk)} cars (${kpis.inventory_at_risk_share}%)</strong> sit in ${kpis.at_risk_hubs_count} hubs &lt;75 as of ${esc(humanDate)} — led by <strong>${esc(top1?.label)}</strong> (${top1?.share_90d}%, n=${top1?.count_90d}) and <strong>${esc(top2?.label)}</strong> (${top2?.share_90d}%, n=${top2?.count_90d}).
+    `;
+
+    // Tab 1 Same-Format Peer Comparison Strip
+    $('landing-peer-strip').innerHTML = `
+      <div class="peer-tile peer-tile-alert">
+        <div class="peer-tile-top"><span class="peer-tile-title">Mall / Urban Hubs</span><span class="pill pill-critical">+${mallRow.gap_pp}pp worse</span></div>
+        <div class="peer-tile-stat mono text-danger">${mallRow.spinny_low_share}% vs ${mallRow.cars24_low_share}%</div>
+        <div class="peer-tile-sub">Spinny (${mallRow.spinny_hubs} hubs, n=${fmtNum(mallRow.spinny_r90)}) vs Cars24 Malls (${mallRow.cars24_hubs} hubs, n=${fmtNum(mallRow.cars24_r90)}) · ${fmtNum(mallRow.spinny_cars)} Spinny cars</div>
+      </div>
+      <div class="peer-tile peer-tile-good">
+        <div class="peer-tile-top"><span class="peer-tile-title">Parks / Standalone Yards</span><span class="pill pill-strong">${parkRow.gap_pp}pp better</span></div>
+        <div class="peer-tile-stat mono text-strong">${parkRow.spinny_low_share}% vs ${parkRow.cars24_low_share}%</div>
+        <div class="peer-tile-sub">Spinny Parks (${parkRow.spinny_hubs} parks, n=${fmtNum(parkRow.spinny_r90)}) beat Cars24 Yards (${parkRow.cars24_hubs} yards, n=${fmtNum(parkRow.cars24_r90)})</div>
+      </div>
+      <div class="peer-tile">
+        <div class="peer-tile-top"><span class="peer-tile-title">OEM Benchmark: True Value</span><span class="pill pill-healthy">2.6% 1–2★</span></div>
+        <div class="peer-tile-stat mono text-plum">${mtvB.r90_avg_rating}★ avg</div>
+        <div class="peer-tile-sub">${mtvB.hub_count} Maruti True Value showrooms (n=${fmtNum(mtvB.r90_reviews)} 90d rev) · Median Health ${mtvB.median_health}</div>
+      </div>
+      <div class="peer-tile">
+        <div class="peer-tile-top"><span class="peer-tile-title">CarDekho Retail Stores</span><span class="indicative-badge">Rate suppressed · n=${cdkB.r90_reviews}</span></div>
+        <div class="peer-tile-stat mono text-plum">${cdkB.hub_count} stores</div>
+        <div class="peer-tile-sub">Only ${cdkB.hub_count} branded stores remain active across top 20 cities after CarDekho’s asset-light pivot (n=${cdkB.r90_reviews} 90d rev)</div>
+      </div>
     `;
 
     // Inline Formula Panel
@@ -166,7 +205,7 @@
 
     $('llm-badge').textContent = `Keywords + ${meta.llm_model} (n=${fmtNum(meta.llm_classified_reviews)})`;
     $('method-llm-model').textContent = meta.llm_model;
-    $('footer-snapshot').textContent = `Snapshot ${meta.snapshot_date} · ${meta.scored_hubs} Spinny hubs (n=${fmtNum(meta.total_9m_reviews)} 9m rev) + ${peers.brands.length - 1} peers (n=${fmtNum(meta.total_peer_9m_reviews)})`;
+    $('footer-snapshot').textContent = `Snapshot ${humanDate} · ${meta.scored_hubs} Spinny hubs (n=${fmtNum(meta.total_9m_reviews)} 9m rev) + ${peers.brands.length - 1} peers (n=${fmtNum(meta.total_peer_9m_reviews)})`;
   }
 
   function populateFilterSelects() {
@@ -325,7 +364,11 @@
       if (state.metro && h.metro !== state.metro) return false;
       if (state.format && h.hub_format !== state.format) return false;
       if (state.direction && h.direction !== state.direction) return false;
-      if (state.band && h.health_band !== state.band) return false;
+      if (state.band === 'unanswered') {
+        if (!h.unanswered_low_count || h.unanswered_low_count <= 0) return false;
+      } else if (state.band && h.health_band !== state.band) {
+        return false;
+      }
       if (state.theme && !(h.top_theme === state.theme || (h.themes_90d && h.themes_90d[state.theme] > 0))) return false;
       if (q) {
         const hay = `${h.name} ${h.city} ${h.metro} ${h.state} ${h.locality || ''} ${h.address || ''}`.toLowerCase();
@@ -425,6 +468,23 @@
           : ''
       }
     `;
+
+    // 1a. Same-Format Head-to-Head Table (Spinny vs Cars24)
+    const sf = DATA.peers.same_format_comparison || [];
+    $('peer-sameformat-tbody').innerHTML = sf
+      .map(
+        (r) => `
+        <tr style="${r.format_label.includes('Mall') ? 'background:#fff8f9;font-weight:600;' : ''}">
+          <td><strong>${esc(r.format_label)}</strong></td>
+          <td class="num mono">${fmtPct(r.spinny_low_share)} <span style="font-size:10.5px;color:var(--text-subtle);">(${r.spinny_hubs} hubs, n=${fmtNum(r.spinny_r90)})</span></td>
+          <td class="num mono">${fmtPct(r.cars24_low_share)} <span style="font-size:10.5px;color:var(--text-subtle);">(${r.cars24_hubs} hubs, n=${fmtNum(r.cars24_r90)})</span></td>
+          <td class="num mono ${r.gap_pp > 0 ? 'delta-neg' : 'delta-pos'}">${r.gap_pp > 0 ? `+${r.gap_pp}pp worse` : `${r.gap_pp}pp better`}</td>
+          <td class="num mono">${r.spinny_health} vs ${r.cars24_health}</td>
+          <td class="num mono">${fmtNum(r.spinny_cars)} cars</td>
+        </tr>
+      `
+      )
+      .join('');
 
     $('peer-brands-tbody').innerHTML = brands
       .map(
@@ -858,6 +918,22 @@
 
   function bindEvents() {
     document.querySelectorAll('.nav-tab').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+    const openUnansweredFilter = () => {
+      state.band = 'unanswered';
+      state.sortKey = 'unanswered_low_count';
+      state.sortDir = 'desc';
+      $('filter-band').value = 'unanswered';
+      state.page = 1;
+      switchTab('hubs');
+      renderHubsTable();
+      $('hubs-table')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    $('kpi-card-unanswered')?.addEventListener('click', openUnansweredFilter);
+    $('kpi-card-unanswered')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openUnansweredFilter(); }
+    });
+    $('btn-open-peers-tab')?.addEventListener('click', () => switchTab('peers'));
 
     $('filter-search').addEventListener('input', (e) => { state.search = e.target.value; state.page = 1; renderHubsTable(); });
     $('filter-metro').addEventListener('change', (e) => { state.metro = e.target.value; state.page = 1; renderHubsTable(); });

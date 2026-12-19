@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Spinny Retail Hub CX Health Radar — All-India 9-Month Census &amp; Peer Benchmark</title>
-  <meta name="description" content="All 67 Spinny retail hubs (9,247 live cars) audited via 3,902 newest-first 9-month reviews &amp; benchmarked against Cars24 (9.9% 1–2★) and Maruti True Value (2.6%). Spinny 90d 1–2★: 11.1% (n=2,942)." />
+  <meta name="description" content="Snapshot 18 Dec 2026: 62 unanswered 90d 1–2★ reviews across 67 Spinny hubs (9,247 cars). Spinny Mall Car Hubs run +3.7pp worse than Cars24 Malls (12.7% vs 9%), while Spinny Parks beat Cars24 Yards (9.5% vs 11.1%)." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Spinny Retail Hub CX Health Radar — 67 Hubs vs. Cars24 &amp; True Value" />
-  <meta property="og:description" content="All 67 Spinny retail hubs (9,247 live cars) audited via 3,902 newest-first 9-month reviews &amp; benchmarked against Cars24 (9.9% 1–2★) and Maruti True Value (2.6%). Spinny 90d 1–2★: 11.1% (n=2,942)." />
+  <meta property="og:description" content="Snapshot 18 Dec 2026: 62 unanswered 90d 1–2★ reviews across 67 Spinny hubs (9,247 cars). Spinny Mall Car Hubs run +3.7pp worse than Cars24 Malls (12.7% vs 9%), while Spinny Parks beat Cars24 Yards (9.5% vs 11.1%)." />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Spinny Retail Hub CX Health Radar — 67 Hubs vs. Cars24 &amp; True Value" />
-  <meta name="twitter:description" content="All 67 Spinny retail hubs (9,247 live cars) audited via 3,902 newest-first 9-month reviews &amp; benchmarked against Cars24 (9.9% 1–2★) and Maruti True Value (2.6%). Spinny 90d 1–2★: 11.1% (n=2,942)." />
+  <meta name="twitter:description" content="Snapshot 18 Dec 2026: 62 unanswered 90d 1–2★ reviews across 67 Spinny hubs (9,247 cars). Spinny Mall Car Hubs run +3.7pp worse than Cars24 Malls (12.7% vs 9%), while Spinny Parks beat Cars24 Yards (9.5% vs 11.1%)." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -26,10 +26,10 @@
         <div>
           <div class="brand-title-row">
             <h1>Spinny Retail Hub CX Health Radar</h1>
-            <span class="badge badge-plum">Unified 9-Month Unbiased Census · Peer Benchmarked</span>
+            <span class="badge badge-plum" id="hero-snapshot-badge">Snapshot: 18 Dec 2026 · 67 Hubs vs. Cars24 &amp; Peers</span>
           </div>
           <p class="brand-subtitle">
-            All 67 scored Spinny hubs vs. Cars24, Maruti True Value &amp; CarDekho · Built by <strong>Lakshay Papneja</strong> ·
+            Point-in-time inventory &amp; 9-month unbiased reviews (as of <strong id="hero-date-inline">18 Dec 2026</strong>) · Built by <strong>Lakshay Papneja</strong> ·
             <a class="header-link" href="mailto:thefinancialnerds@gmail.com">thefinancialnerds@gmail.com</a> ·
             <a class="header-link" href="https://lakshaypapneja.me" target="_blank" rel="noopener noreferrer">lakshaypapneja.me</a>
           </p>
@@ -80,21 +80,29 @@
 
     <!-- KPI Strip (Pre-rendered in HTML for instant display / link previews) -->
     <section class="kpi-grid" aria-label="All-India Spinny Hub CX KPIs">
-      <article class="kpi-card">
+      <article class="kpi-card kpi-card-action" id="kpi-card-unanswered" role="button" tabindex="0" title="Click to filter hubs with unanswered 90-day 1–2★ reviews">
         <div class="kpi-header">
-          <span class="kpi-label">True 90d 1–2★ Share</span>
-          <span class="kpi-tag">Unbiased 90d</span>
+          <span class="kpi-label">Unanswered 90d 1–2★</span>
+          <span class="kpi-tag tag-danger">Fix This Week</span>
         </div>
-        <div class="kpi-value mono text-danger" id="kpi-lowstar">11.1%</div>
-        <div class="kpi-sub" id="kpi-lowstar-sub">326 / 2,942 newest 90d reviews · avg 4.5★</div>
+        <div class="kpi-value mono text-danger" id="kpi-unanswered">62 open</div>
+        <div class="kpi-sub" id="kpi-unanswered-sub">62 of 326 90d 1–2★ unanswered (81% replied) · Click to filter →</div>
       </article>
       <article class="kpi-card">
         <div class="kpi-header">
-          <span class="kpi-label">Peer Gap vs. Cars24</span>
+          <span class="kpi-label">Mall Hub Gap vs. Cars24</span>
           <span class="kpi-tag tag-plum">Same Format</span>
         </div>
-        <div class="kpi-value mono text-plum" id="kpi-peer-gap">+1.2pp vs Cars24</div>
-        <div class="kpi-sub" id="kpi-peer-gap-sub">Cars24 9.9% (n=1,300) · True Value 2.6% (n=698)</div>
+        <div class="kpi-value mono text-danger" id="kpi-peer-gap">+3.7pp worse</div>
+        <div class="kpi-sub" id="kpi-peer-gap-sub">Spinny Car Hubs 12.7% (n=1,845) vs Cars24 Malls 9% (n=733)</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-label">True 90d 1–2★ Share</span>
+          <span class="kpi-tag">All 67 Hubs</span>
+        </div>
+        <div class="kpi-value mono text-danger" id="kpi-lowstar">11.1%</div>
+        <div class="kpi-sub" id="kpi-lowstar-sub">326 / 2,942 newest 90d reviews · avg 4.5★</div>
       </article>
       <article class="kpi-card">
         <div class="kpi-header">
@@ -104,25 +112,17 @@
         <div class="kpi-value mono text-warn" id="kpi-direction">23↓ / 12↑</div>
         <div class="kpi-sub" id="kpi-direction-sub">Sliding vs. improving hubs · +0.11★ vs prior 6m (n=960 prior)</div>
       </article>
-      <article class="kpi-card">
-        <div class="kpi-header">
-          <span class="kpi-label">1–2★ Owner Reply Rate</span>
-          <span class="kpi-tag">CX Closure</span>
-        </div>
-        <div class="kpi-value mono text-strong" id="kpi-reply">81%</div>
-        <div class="kpi-sub" id="kpi-reply-sub">264/326 1–2★ replied · 62 open</div>
-      </article>
       <article class="kpi-card kpi-card-highlight">
         <div class="kpi-header">
-          <span class="kpi-label">Live Cars in Hubs &lt;75</span>
-          <span class="kpi-tag tag-plum">Balance Sheet</span>
+          <span class="kpi-label">Cars in Hubs &lt;75</span>
+          <span class="kpi-tag tag-plum" id="kpi-inv-date-tag">18 Dec 2026</span>
         </div>
         <div class="kpi-value mono text-plum" id="kpi-inv-risk">4,565 cars</div>
-        <div class="kpi-sub" id="kpi-inv-risk-sub">49.4% of 9,247 cars in 33/67 hubs &lt;75</div>
+        <div class="kpi-sub" id="kpi-inv-risk-sub">As of 18 Dec 2026 · 49.4% of 9,247 cars in 33 hubs &lt;75 (moves daily)</div>
       </article>
     </section>
 
-    <div class="insight-strip" id="kpi-insight-note"><strong>Executive Takeaway (n = 2,942 unbiased 90-day reviews across all 67 hubs):</strong> Spinny’s true newest-first 90-day 1–2★ rate is <strong>11.1%</strong> (326/2,942, avg <strong>4.5★</strong>) vs. <strong>Cars24 Hubs at 9.9%</strong> (n = 1,300) and <strong>Maruti True Value at 2.6%</strong> (n = 698). <strong>23 Spinny hubs are sliding</strong> (↓) vs. 12 improving (↑), with <strong>4,565 live cars (49.4%)</strong> sitting in 33 hubs scoring under 75 — led by <strong>Hub Staff &amp; Test-Drive Ops</strong> (58.5%, n = 175) and <strong>Inspection &amp; Car Condition</strong> (28.1%, n = 84).</div>
+    <div class="insight-strip" id="kpi-insight-note"><strong>Executive Takeaway (Snapshot 18 Dec 2026 · n = 2,942 unbiased 90d reviews):</strong> <strong>62 recent 1–2★ reviews remain unanswered</strong> across Spinny’s 67 hubs — an immediate fix this week. At the exact same format, Spinny’s <strong>Mall/Urban Car Hubs (37)</strong> run <strong>+3.7pp worse than Cars24 Mall Hubs</strong> (12.7% vs 9% 1–2★), whereas <strong>Spinny Parks (18)</strong> beat Cars24 Yards by <strong>1.6pp</strong> (9.5% vs 11.1%). <strong>4,565 cars (49.4%)</strong> sit in 33 hubs &lt;75 as of 18 Dec 2026 — led by <strong>Hub Staff &amp; Test-Drive Ops</strong> (58.5%, n=175) and <strong>Inspection &amp; Car Condition</strong> (28.1%, n=84).</div>
 
     <!-- Transparent Health Score Formula & Why 75 Is the Cutoff (Visible up front!) -->
     <details class="formula-box">
@@ -131,13 +131,66 @@
         <span class="formula-toggle-hint">Inspect weights &amp; 75-cutoff math ▾</span>
       </summary>
       <div class="formula-content" id="formula-inline-body">
-        <div class="formula-weights-grid" id="formula-weights-grid"></div>
-        <p class="formula-why" id="formula-why-text"></p>
+        <div class="formula-weights-grid" id="formula-weights-grid">
+        <div class="formula-weight-card">
+          <strong>Lifetime Google Rating</strong>
+          <div class="formula-weight-pts">35 pts</div>
+          <div class="formula-weight-rule">Linearly scales 3.0★ (0 pts) → 5.0★ (35 pts).</div>
+        </div>
+        <div class="formula-weight-card">
+          <strong>Recent 90d Direction vs. Prior 6m / Lifetime</strong>
+          <div class="formula-weight-pts">30 pts</div>
+          <div class="formula-weight-rule">Flat (0.00★) = 22 pts; negative slides deduct 11 pts/★ (0 at −2.0★); gains add 16 pts/★ (30 at +0.5★).</div>
+        </div>
+        <div class="formula-weight-card">
+          <strong>True 90-Day 1–2★ Share</strong>
+          <div class="formula-weight-pts">25 pts</div>
+          <div class="formula-weight-rule">0% low-star = 25 pts, scaling linearly to 0 pts at ≥ 30% unbiased 90-day 1–2★ share.</div>
+        </div>
+        <div class="formula-weight-card">
+          <strong>Lifetime Review Depth</strong>
+          <div class="formula-weight-pts">10 pts</div>
+          <div class="formula-weight-rule">Log-scaled confidence from lifetime review volume: log10(n + 1) / 3.9 × 10.</div>
+        </div></div>
+        <p class="formula-why" id="formula-why-text"><strong>Why 75 is the At-Risk Cutoff:</strong> A hub at Spinny’s median lifetime rating (4.7★ = 29.8/35), flat recent trend (22.0/30), ~8% unbiased 90-day 1–2★ share (18.3/25), and ~500 lifetime reviews (6.9/10) scores 77.0. Dropping below 75 requires either a material recent rating slide (≤ −0.25★), 1–2★ complaints jumping past ~12–15%, or a structurally weak lifetime rating (&lt; 4.4★) — the exact threshold where hub CX stops delivering Spinny’s “Assured” promise.</p>
       </div>
     </details>
 
     <!-- TAB 1: ALL INDIA HUBS -->
     <section id="tab-hubs" class="tab-panel active">
+      <!-- Same-Format Peer Comparison Strip (Visible right on Tab 1 & pre-rendered!) -->
+      <article class="card peer-landing-card">
+        <div class="card-header card-header-wrap" style="margin-bottom:12px;">
+          <div>
+            <h2>Same-Format Peer Benchmark — Spinny vs. Cars24, Maruti True Value &amp; CarDekho (Unbiased 90d)</h2>
+            <p class="card-sub">Exact same chronological newest-first method across physical retail hubs · Spinny wins on Parks (−1.6pp) but trails Cars24 inside Mall/Urban Hubs (+3.7pp)</p>
+          </div>
+          <button id="btn-open-peers-tab" class="btn btn-ghost" type="button">Full Metro &amp; Theme Peer Breakdown →</button>
+        </div>
+        <div class="peer-landing-grid" id="landing-peer-strip">
+      <div class="peer-tile peer-tile-alert">
+        <div class="peer-tile-top"><span class="peer-tile-title">Mall / Urban Hubs</span><span class="pill pill-critical">+3.7pp worse</span></div>
+        <div class="peer-tile-stat mono text-danger">12.7% vs 9%</div>
+        <div class="peer-tile-sub">Spinny (37 hubs, n=1,845) vs Cars24 Malls (14 hubs, n=733) · 5,706 Spinny cars</div>
+      </div>
+      <div class="peer-tile peer-tile-good">
+        <div class="peer-tile-top"><span class="peer-tile-title">Parks / Standalone Yards</span><span class="pill pill-strong">-1.6pp better</span></div>
+        <div class="peer-tile-stat mono text-strong">9.5% vs 11.1%</div>
+        <div class="peer-tile-sub">Spinny Parks (18 parks, n=787) beat Cars24 Yards (11 yards, n=567)</div>
+      </div>
+      <div class="peer-tile">
+        <div class="peer-tile-top"><span class="peer-tile-title">OEM Benchmark: True Value</span><span class="pill pill-healthy">2.6% 1–2★</span></div>
+        <div class="peer-tile-stat mono text-plum">4.86★ avg</div>
+        <div class="peer-tile-sub">15 Maruti True Value showrooms (n=698 90d rev) · Median Health 85.7</div>
+      </div>
+      <div class="peer-tile">
+        <div class="peer-tile-top"><span class="peer-tile-title">CarDekho Retail Stores</span><span class="indicative-badge">Rate suppressed · n=3</span></div>
+        <div class="peer-tile-stat mono text-plum">4 stores</div>
+        <div class="peer-tile-sub">Only 4 branded stores remain active across top 20 cities after CarDekho’s asset-light pivot (n=3 90d rev)</div>
+      </div>
+</div>
+      </article>
+
       <div class="charts-grid">
         <article class="card">
           <div class="card-header">
@@ -201,6 +254,7 @@
           </select>
           <select id="filter-band" class="select" aria-label="Filter by health band">
             <option value="">All Bands</option>
+            <option value="unanswered">Has Unanswered 1–2★</option>
             <option value="critical">Critical (&lt; 55)</option>
             <option value="watch">Watch (55–74)</option>
             <option value="healthy">Healthy (75–87)</option>
@@ -229,7 +283,7 @@
         </div>
 
         <div class="pagination-bar">
-          <span class="pagination-info" id="pagination-info">Showing 0 of 67 hubs</span>
+          <span class="pagination-info" id="pagination-info">Showing 1–25 of 67 hubs</span>
           <div class="pagination-controls">
             <button id="btn-prev-page" class="btn btn-ghost" type="button">Previous</button>
             <span class="mono page-indicator" id="page-indicator">1 / 1</span>
@@ -245,7 +299,7 @@
         <div class="intro-row">
           <div>
             <h2>Same Format, Same Window, Same Method — Spinny vs. Cars24, Maruti True Value &amp; CarDekho</h2>
-            <p class="card-sub" id="peer-verdict-text">Loading peer comparison verdict…</p>
+            <p class="card-sub" id="peer-verdict-text">Spinny’s unbiased 90-day 1–2★ share (11.1%, n=2,942) runs <strong>+1.2pp higher than Cars24 Retail Hubs</strong> (9.9%, n=1,300) — driven by Mall/Urban Car Hubs (+3.7pp worse) — while Maruti True Value sits at 2.6% (n=698). Sharpest metro deficit vs. Cars24: <strong>Chennai</strong> (Spinny 50.8% vs. Cars24 20.6%, <strong>+30.2pp</strong>).</p>
           </div>
         </div>
       </div>
@@ -253,7 +307,32 @@
       <article class="card">
         <div class="card-header">
           <div>
-            <h2>1. Brand-Level Retail Hub Scorecard (Unbiased Chronological 90d &amp; 9m)</h2>
+            <h2>1a. Same-Format Head-to-Head: Spinny vs. Cars24 (Mall/Urban Hubs vs. Parks/Yards)</h2>
+            <p class="card-sub">Spinny beats Cars24 on standalone Parks/Yards (−1.6pp) — the entire national gap sits inside Mall / Urban Car Hubs (+3.7pp worse)</p>
+          </div>
+          <span class="chip">Same Format</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Physical Retail Format</th>
+                <th class="num">Spinny 90d 1–2★ (n)</th>
+                <th class="num">Cars24 90d 1–2★ (n)</th>
+                <th class="num">Gap (pp)</th>
+                <th class="num">Median Health (SP vs C24)</th>
+                <th class="num">Spinny Cars Exposed</th>
+              </tr>
+            </thead>
+            <tbody id="peer-sameformat-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2>1b. Brand-Level Retail Hub Scorecard (Unbiased Chronological 90d &amp; 9m)</h2>
             <p class="card-sub">Every brand evaluated with the exact same Apify newest-first pull, exact same 8-theme classifier, and exact same 0–100 Health Score formula</p>
           </div>
           <span class="chip">Explicit n Everywhere</span>
@@ -502,7 +581,7 @@
         </div>
         <div style="margin-top:3px;">Built independently from public Spinny directory &amp; Google Maps data — not affiliated with Valuedrive Technologies Ltd. (Spinny), Cars24, Maruti Suzuki, or CarDekho.</div>
       </div>
-      <span class="mono" id="footer-snapshot">Snapshot 2026-12-18 · 67 Spinny hubs (n=3,902 9m rev) + 3 peers (n=2,151)</span>
+      <span class="mono" id="footer-snapshot">Snapshot 18 Dec 2026 · 67 Spinny hubs (n=3,902 9m rev) + 3 peers (n=2,151)</span>
     </div>
   </footer>
 </body>

@@ -76,8 +76,12 @@ function main() {
   const sumBandHubs = dash.kpis.critical_hubs + dash.kpis.watch_hubs + dash.kpis.healthy_hubs + dash.kpis.strong_hubs;
   const sumInvReconciles = dash.meta.total_live_inventory + dash.meta.excluded_inventory === dash.meta.total_listed_inventory;
   const hasPlaceholderKpi = /id="kpi-[^"]+"[^>]*>\s*(—|Loading…)\s*</i.test(html);
+  const hasAnyLoading = /Loading\s*(…|\.\.\.|peer|live)/i.test(html);
+  const hasPreRenderedPeerStrip = html.includes('Cars24 Malls') && html.includes('CarDekho Retail Stores');
+  const hasHeroDateStamp = html.includes('Snapshot: 18 Dec 2026');
+  const leadsWith62Open = html.includes('id="kpi-unanswered">62 open<');
   const hasFormula = dash.formula && dash.formula.weights.reduce((a, w) => a + w.max, 0) === 100 && dash.formula.cutoff_at_risk === 75;
-  const hasPeers = dash.peers.brands.length >= 3 && dash.peers.brands.find((b) => b.brand === 'cars24')?.r90_reviews > 100;
+  const hasPeers = dash.peers.brands.length >= 3 && dash.peers.brands.find((b) => b.brand === 'cars24')?.r90_reviews > 100 && (dash.peers.same_format_comparison || []).length === 3;
   const hasMonthly9m = dash.monthly_series.spinny.length >= 6;
   const sellerLowNMarked = dash.journey_split.every((j) => (j.total_reviews < 30 ? j.is_indicative === true : true));
   const cardekhoMarked = dash.peers.brands.find((b) => b.brand === 'cardekho')?.is_indicative === true;
@@ -88,7 +92,7 @@ function main() {
     ['inventory reconciles exactly (scored + excluded = listed)', sumInvReconciles],
     ['Spinny 9-month unbiased reviews > 1500', dash.meta.total_9m_reviews > 1500],
     ['Spinny 90d unbiased reviews > 500', dash.meta.total_90d_reviews > 500],
-    ['Peer benchmark includes Cars24 (>100 90d rev) + peers', hasPeers],
+    ['Peer benchmark includes Cars24 + same-format split', hasPeers],
     ['CarDekho (4 remaining stores) marked indicative', cardekhoMarked],
     ['Monthly series has >= 6 months of direction data', hasMonthly9m],
     ['Health score formula sums to 100 pts with 75 cutoff', hasFormula],
@@ -100,7 +104,10 @@ function main() {
     ['zero 4★/5★ quotes in complaint panels', highQuotes === 0],
     ['zero raw HTML / <br> tags in quotes', rawHtmlQuotes === 0],
     ['zero 1-2★ hubs hide top_theme', zeroLowStarWithTheme === 0],
-    ['index.html KPIs are pre-rendered (zero "—" placeholders)', !hasPlaceholderKpi],
+    ['index.html leads with 62 open unanswered 1-2★ KPI', leadsWith62Open],
+    ['index.html stamps snapshot date in hero', hasHeroDateStamp],
+    ['index.html pre-renders Tab 1 peer comparison strip', hasPreRenderedPeerStrip],
+    ['index.html has zero "—" KPIs and zero "Loading…" text', !hasPlaceholderKpi && !hasAnyLoading],
     ['zero privacy / PII violations', violations === 0],
   ];
 
