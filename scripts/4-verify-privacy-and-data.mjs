@@ -107,6 +107,17 @@ function main() {
     html.includes('Reconciling') &&
     html.includes('8.8% → 4.0%') &&
     html.includes('16.9% → 21.0%');
+  const kpi4NoMisleadingVerbs =
+    html.includes('Top 31 (8.8%→4.0%), bottom 36 (16.9%→21.0%)') &&
+    !html.includes('Top 31 improved') &&
+    !html.includes('bottom 36 slid');
+  const eligibleTotal = dash.hubs.filter((h) => (h.health_score < 75 || h.direction === 'sliding') && h.low_star_count > 0).length;
+  const watchlistReconciles =
+    html.includes('n ≥ 10 Recent Reviews') &&
+    Array.isArray(dash.low_volume_at_risk) &&
+    dash.priority_watchlist.length + dash.low_volume_at_risk.length === eligibleTotal &&
+    dash.low_volume_at_risk.some((h) => h.name.includes('Prayagraj')) &&
+    dash.low_volume_at_risk.some((h) => h.name.includes('Nashik'));
 
   const checks = [
     ['official hubs = scored + excluded (68)', dash.meta.scored_hubs + dash.meta.excluded_zero_review_hubs === dash.meta.official_hubs_listed],
@@ -121,6 +132,8 @@ function main() {
     ['9-month chart is Spinny-only (no mixed 3m/5m/9m peer lines)', nineMonthChartSpinnyOnly],
     ['Buyer/Seller states 10.7% coverage (315/2,942) & leads with 32.3% vs 8.2%', buyerCoverageAndFinding],
     ['Bifurcation reconciles fleet +0.11★ vs 36 at-risk hubs (8.8→4.0 vs 16.9→21.0)', bifurcationReconciled],
+    ['KPI #4 uses verb-free Top 31 / bottom 36 summary', kpi4NoMisleadingVerbs],
+    ['Watchlist heading states n>=10 floor & low-volume strip surfaces all 5 dropped hubs (32+5=37)', watchlistReconciles],
     ['index.html leads with 62 open unanswered 1-2★ KPI', html.includes('id="kpi-unanswered">62 open<')],
     ['index.html stamps snapshot date in hero (18 Dec 2026)', html.includes('Snapshot: 18 Dec 2026')],
     ['index.html pre-renders Tab 1 3-brand peer strip with Last 90d labels', html.includes('Cars24 Malls') && html.includes('Mall / Urban Hubs · Last 90d')],

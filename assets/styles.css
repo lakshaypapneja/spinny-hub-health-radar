@@ -711,6 +711,43 @@ body {
   margin-top: 3px;
 }
 
+.card-accent-warn {
+  border-left: 4px solid var(--watch);
+}
+
+.lowvol-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.lowvol-card {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: border-color 0.14s, transform 0.12s;
+}
+
+.lowvol-card:hover {
+  border-color: var(--watch);
+  transform: translateY(-1px);
+}
+
+.lowvol-card-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #78350f;
+}
+
+.lowvol-card-meta {
+  font-size: 11px;
+  color: #92400e;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
 /* Score Math Bar inside Drawer */
 .score-math-grid {
   display: grid;
@@ -1557,7 +1594,7 @@ body {
   .filter-bar, .filter-bar-6 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .formula-weights-grid, .improved-grid {
+  .formula-weights-grid, .improved-grid, .lowvol-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .format-grid {

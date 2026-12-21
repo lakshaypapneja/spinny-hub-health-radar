@@ -176,7 +176,7 @@ html = replaceById(html, 'kpi-lowstar', `${kpis.true_90d_low_star_share}%`);
 html = replaceById(html, 'kpi-lowstar-sub', `Last 90d: ${kpis.true_90d_low_star_count} / ${fmtNum(meta.total_90d_reviews)} capped newest rev · avg ${kpis.true_90d_rating}★`);
 
 html = replaceById(html, 'kpi-direction', `${kpis.sliding_hubs_count}↓ / ${kpis.improving_hubs_count}↑`);
-html = replaceById(html, 'kpi-direction-sub', `Top ${topG.hubs} improved (${topG.prior_low_share}%→${topG.r90_low_share}%); bottom ${botG.hubs} slid (${botG.prior_low_share}%→${botG.r90_low_share}%)`);
+html = replaceById(html, 'kpi-direction-sub', `Top ${topG.hubs} (${fmtPct1(topG.prior_low_share)}→${fmtPct1(topG.r90_low_share)}), bottom ${botG.hubs} (${fmtPct1(botG.prior_low_share)}→${fmtPct1(botG.r90_low_share)})`);
 
 html = replaceById(html, 'kpi-inv-date-tag', esc(humanDate));
 html = replaceById(html, 'kpi-inv-risk', `${fmtNum(kpis.inventory_at_risk)} cars`);

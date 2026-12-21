@@ -1042,6 +1042,29 @@ async function main() {
       quotes: h.quotes.slice(0, 3),
     }));
 
+  // Low-volume at-risk hubs excluded from main Watchlist due to n < 10 recent (or lifetime) reviews — surfaced separately so lowest-scoring small-n hubs (e.g. Prayagraj, Nashik) are never hidden
+  const watchCodeSet = new Set(priorityWatchlist.map((h) => h.code));
+  const lowVolumeAtRisk = scoredHubs
+    .filter((h) => !watchCodeSet.has(h.code) && (h.health_score < 75 || h.direction === 'sliding') && h.low_star_count > 0)
+    .sort((a, b) => a.health_score - b.health_score)
+    .map((h) => ({
+      code: h.code,
+      name: h.name,
+      city: h.city,
+      state: h.state,
+      hub_format: h.hub_format,
+      inventory_count: h.inventory_count,
+      rating: h.rating,
+      review_count: h.review_count,
+      r90_count: h.r90_count,
+      r90_mean: h.r90_mean,
+      low_star_count: h.low_star_count,
+      low_star_share: h.low_star_share,
+      health_score: h.health_score,
+      health_band: h.health_band,
+      top_theme: h.top_theme,
+    }));
+
   // Most Improved hubs (positive momentum benchmarks, >= 10 90d reviews, dir_delta >= +0.15)
   const mostImproved = scoredHubs
     .filter((h) => h.direction === 'improving' && h.r90_count >= 10)
@@ -1257,6 +1280,7 @@ async function main() {
     journey_split: journeySplit,
     metros,
     priority_watchlist: priorityWatchlist,
+    low_volume_at_risk: lowVolumeAtRisk,
     most_improved: mostImproved,
     excluded_hubs: excludedHubs,
     hubs: scoredHubs,

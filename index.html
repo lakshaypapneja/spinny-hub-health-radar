@@ -110,7 +110,7 @@
           <span class="kpi-tag">90d vs Prior 6m</span>
         </div>
         <div class="kpi-value mono text-warn" id="kpi-direction">23↓ / 12↑</div>
-        <div class="kpi-sub" id="kpi-direction-sub">Top 31 improved (8.8%→4%); bottom 36 slid (16.9%→21%)</div>
+        <div class="kpi-sub" id="kpi-direction-sub">Top 31 (8.8%→4.0%), bottom 36 (16.9%→21.0%)</div>
       </article>
       <article class="kpi-card kpi-card-highlight">
         <div class="kpi-header">
@@ -407,12 +407,12 @@
       <div class="section-intro card card-accent-danger">
         <div class="intro-row">
           <div>
-            <h2>Priority CX Watchlist — Hubs Under 75 or Sliding Fast (↓)</h2>
+            <h2>Priority CX Watchlist — Hubs Under 75 or Sliding Fast (n ≥ 10 Recent Reviews)</h2>
             <p class="card-sub" style="font-weight:600;color:var(--text);">
-              Eligibility: Health Score &lt; 75 OR Sliding (≤ −0.15★ with ≥10 recent 90d reviews), ≥10 lifetime reviews, and ≥1 recent 1–2★ complaint. Only anonymized 1–3★ quotes are shown.
+              Eligibility: Health Score &lt; 75 OR Sliding (≤ −0.15★), with at least 10 recent 90d reviews, ≥10 lifetime reviews, and ≥1 recent 1–2★ complaint. Only anonymized 1–3★ quotes are shown.
             </p>
             <p class="card-sub">
-              Every card displays exact score weights, 90d vs. prior 6m direction with sample sizes (n), live car exposure, recommended operational fix playbook, and verbatim quotes.
+              Low-volume at-risk hubs with fewer than 10 recent reviews are shown in the separate indicative strip directly below so no struggling hub is hidden.
             </p>
           </div>
           <div class="filter-inline">
@@ -429,6 +429,17 @@
           </div>
         </div>
       </div>
+
+      <article class="card card-accent-warn" id="lowvol-strip-card" style="display:none;">
+        <div class="card-header" style="margin-bottom:10px;">
+          <div>
+            <h2 id="lowvol-strip-title">Low-Volume At-Risk Hubs (n &lt; 10 Recent Reviews — Indicative Only)</h2>
+            <p class="card-sub">Excluded from the main ranked Watchlist above because small 90-day samples (n &lt; 10) swing sharply on 1–2 reviews — surfaced separately here so Spinny’s lowest-scoring low-volume hubs are never hidden. Click any card to inspect quotes &amp; score math.</p>
+          </div>
+          <span class="indicative-badge" id="lowvol-strip-badge">Indicative · n &lt; 10</span>
+        </div>
+        <div id="lowvol-grid" class="lowvol-grid"></div>
+      </article>
 
       <article class="card" id="improved-strip-card" style="display:none;">
         <div class="card-header" style="margin-bottom:10px;">

@@ -149,7 +149,7 @@
     const botG = bif.at_risk_lt_75 || {};
     const critG = bif.critical_lt_55 || {};
     $('kpi-direction').textContent = `${kpis.sliding_hubs_count}↓ / ${kpis.improving_hubs_count}↑`;
-    $('kpi-direction-sub').textContent = `Top ${topG.hubs} improved (${fmtPct(topG.prior_low_share)}→${fmtPct(topG.r90_low_share)}); bottom ${botG.hubs} slid (${fmtPct(botG.prior_low_share)}→${fmtPct(botG.r90_low_share)})`;
+    $('kpi-direction-sub').textContent = `Top ${topG.hubs} (${fmtPct(topG.prior_low_share)}→${fmtPct(topG.r90_low_share)}), bottom ${botG.hubs} (${fmtPct(botG.prior_low_share)}→${fmtPct(botG.r90_low_share)})`;
 
     // KPI #5: Snapshot-stamped At-Risk Inventory (using 70% current-quarter score)
     $('kpi-inv-date-tag').textContent = humanDate;
@@ -565,6 +565,28 @@
   }
 
   function renderWatchlist() {
+    // Low-Volume At-Risk Strip (n < 10 recent 90d reviews — surfaced transparently with caveat)
+    const lowVol = DATA.low_volume_at_risk || [];
+    if (lowVol.length) {
+      $('lowvol-strip-card').style.display = 'block';
+      const lvCars = lowVol.reduce((a, h) => a + h.inventory_count, 0);
+      $('lowvol-strip-title').textContent = `Low-Volume At-Risk Hubs (${lowVol.length} Hubs with n < 10 Recent Reviews · ${fmtNum(lvCars)} Cars — Indicative Only)`;
+      $('lowvol-grid').innerHTML = lowVol
+        .map(
+          (h) => `
+          <div class="lowvol-card" data-open-hub="${esc(h.code)}">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+              ${bandPill(h.health_score)}
+              <span class="mono" style="font-size:10.5px;color:#92400e;">n=${h.r90_count}</span>
+            </div>
+            <div class="lowvol-card-name">${esc(h.name)}</div>
+            <div class="lowvol-card-meta mono">90d ${fmtStar(h.r90_mean)} · ${fmtPct(h.low_star_share)} 1–2★ (${h.low_star_count}/${h.r90_count}) · ${h.inventory_count} cars</div>
+          </div>
+        `
+        )
+        .join('');
+    }
+
     // Most Improved Strip
     const imp = DATA.most_improved || [];
     if (imp.length) {
