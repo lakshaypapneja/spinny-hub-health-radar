@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-echo "=== Spinny Retail Hub CX Health Radar: Full 9-Month Census + Peer Refresh ==="
+echo "=== Spinny Retail Hub CX Health Radar: Capped 9-Month Sample + Peer Refresh ==="
 node scripts/1-scrape-hubs.mjs
 node --env-file=.env scripts/1b-discover-peers.mjs
 node --env-file=.env scripts/2-fetch-google-places.mjs

@@ -244,40 +244,40 @@ function cleanCidUrl(uri, placeId, fallbackUrl) {
 }
 
 /**
- * Auditable 4-component Health Score (0-100):
- *  - Lifetime Google Rating (35 pts): maps 3.0★ -> 0, 5.0★ -> 35
- *  - Recent 90d Direction / Trend (30 pts): 0.0Δ -> 22 pts; drops scale at 11 pts/★; gains at 16 pts/★
- *  - True 90d 1-2★ Share (25 pts): 0% -> 25 pts, scaling linearly to 0 pts at >=30% 1-2★ share
+ * Auditable 90-Day-Weighted Health Score (0-100: 70% Current Quarter / 30% History):
+ *  - True 90d 1-2★ Share (35 pts): 0% -> 35 pts, scaling linearly to 0 pts at >=35% low-star share
+ *  - Recent 90d Direction vs Prior 6m / Lifetime (35 pts): flat 0.00★ = 25 pts; drops deduct 12.5 pts/★ (0 at -2.0★); gains add 20 pts/★ (35 at +0.5★)
+ *  - Lifetime Google Rating — History (20 pts): maps 3.0★ -> 0, 5.0★ -> 20
  *  - Lifetime Review Volume Confidence (10 pts): log10(count+1) / 3.9 * 10
  *
  * Why 75 is the cutoff:
- *  A healthy hub at India's median lifetime rating (4.7★ = 29.8), flat trend (22.0),
- *  ~8% true 90d 1-2★ share (18.3), and 500 reviews (6.9) scores 77.0. Falling below 75
- *  requires either a material recent rating slide (<= -0.25★), 1-2★ complaints pushing past ~12-15%,
- *  or a weak lifetime rating (<4.4★).
+ *  Weighted 70% to current-quarter CX so a hub deteriorating this quarter drops below 75 immediately
+ *  even if years of historical 5★ reviews keep its lifetime rating at 4.7★. A typical healthy hub
+ *  (4.7★ lifetime = 17.0/20, flat direction = 25.0/35, ~8% 90d 1-2★ = 27.0/35, ~500 rev = 6.9/10)
+ *  scores 75.9. Crossing ~11-12% 90d low-star share or sliding -0.20★ pushes it under 75.
  */
 function computeHealthScore({ rating, trendDelta, lowStarShare90, reviewCount }) {
-  const r = rating ?? 4.0;
-  const ratingPts = round(Math.max(0, Math.min(35, ((r - 3.0) / 2.0) * 35)), 1);
+  const lowShare = lowStarShare90 ?? 0;
+  const lowStarPts = round(Math.max(0, Math.min(35, (1 - Math.min(1, lowShare / 0.35)) * 35)), 1);
 
-  let trendPts = 22;
+  let trendPts = 25;
   if (trendDelta != null) {
-    trendPts = trendDelta >= 0 ? Math.min(30, 22 + trendDelta * 16) : Math.max(0, 22 + trendDelta * 11);
+    trendPts = trendDelta >= 0 ? Math.min(35, 25 + trendDelta * 20) : Math.max(0, 25 + trendDelta * 12.5);
   }
   trendPts = round(trendPts, 1);
 
-  const lowShare = lowStarShare90 ?? 0;
-  const lowStarPts = round(Math.max(0, Math.min(25, (1 - Math.min(1, lowShare / 0.30)) * 25)), 1);
+  const r = rating ?? 4.0;
+  const ratingPts = round(Math.max(0, Math.min(20, ((r - 3.0) / 2.0) * 20)), 1);
 
   const volPts = round(Math.max(0, Math.min(10, (Math.log10((reviewCount || 0) + 1) / 3.9) * 10)), 1);
 
-  const total = round(Math.max(0, Math.min(100, ratingPts + trendPts + lowStarPts + volPts)), 1);
+  const total = round(Math.max(0, Math.min(100, lowStarPts + trendPts + ratingPts + volPts)), 1);
   return {
     total,
     breakdown: {
-      rating_pts: ratingPts,
-      trend_pts: trendPts,
       low_star_pts: lowStarPts,
+      trend_pts: trendPts,
+      rating_pts: ratingPts,
       volume_pts: volPts,
     },
   };
@@ -595,6 +595,7 @@ async function main() {
   const scoredHubs = [];
   const maxSpinnyCap = spinnyApify.meta?.max_reviews_per_hub || 75;
   let hubsAtCap = 0;
+  let hubsAtCap90d = 0;
 
   const globalThemes90d = Object.fromEntries(THEMES.map((t) => [t.id, 0]));
   const globalThemes9m = Object.fromEntries(THEMES.map((t) => [t.id, 0]));
@@ -649,6 +650,7 @@ async function main() {
     });
 
     const r90Count = r90.length;
+    if (r90Count >= maxSpinnyCap) hubsAtCap90d++;
     const priorCount = prior6m.length;
     const r90Mean = r90Count > 0 ? round(r90.reduce((a, r) => a + r.rating, 0) / r90Count, 2) : null;
     const priorMean = priorCount > 0 ? round(prior6m.reduce((a, r) => a + r.rating, 0) / priorCount, 2) : null;
@@ -844,6 +846,7 @@ async function main() {
         avg_90d_rating: weighted90,
         median_health: round(median(list.map((h) => h.health_score)), 1),
         r90_reviews: r90Tot,
+        is_indicative: r90Tot < 150,
         low_star_count: low90Tot,
         low_star_share: r90Tot > 0 ? round((low90Tot / r90Tot) * 100, 1) : 0,
         top_theme: topTheme,
@@ -998,6 +1001,7 @@ async function main() {
         cars24_r90: c2490,
         cars24_low_share: c24Share,
         cars24_health: round(median(c24Hubs.map((h) => h.health_score)), 1),
+        is_indicative: sp90 < 150 || c2490 < 150,
         gap_pp: spShare != null && c24Share != null ? round(spShare - c24Share, 1) : null,
       };
     })
@@ -1112,7 +1116,7 @@ async function main() {
   const dashboard = {
     meta: {
       scope: 'All-India Spinny Retail Hub CX Health Radar + Peer Benchmark',
-      methodology_mode: 'Unified 9-Month Chronological Newest-First Census (Apify, personalData=false)',
+      methodology_mode: 'Capped Newest-First 9-Month Sample (75 rev/hub Spinny, 55 rev/hub peers; Apify personalData=false)',
       snapshot_date: snapshotDate,
       cutoff_date: cutoffDate,
       window_days: windowDays,
@@ -1121,7 +1125,10 @@ async function main() {
       scored_hubs: scoredHubs.length,
       excluded_zero_review_hubs: excludedHubs.length,
       hubs_at_review_cap: hubsAtCap,
+      hubs_at_review_cap_90d: hubsAtCap90d,
       max_reviews_per_hub_cap: maxSpinnyCap,
+      peer_max_reviews_per_hub_cap: peersApify.meta?.max_reviews_per_hub || 55,
+      cars24_hubs_at_cap: cars24Summary.hubs.filter((h) => h.r90_count + h.prior_count >= (peersApify.meta?.max_reviews_per_hub || 55)).length,
       distinct_cities: new Set(scoredHubs.map((h) => h.city)).size,
       distinct_metros: metros.length,
       distinct_states: new Set(scoredHubs.map((h) => h.state)).size,
@@ -1129,7 +1136,7 @@ async function main() {
       total_9m_reviews: spinnyReviews.length,
       total_90d_reviews: total90Reviews,
       total_prior_6m_reviews: totalPriorReviews,
-      total_peer_9m_reviews: peerReviews.length,
+      total_peer_9m_reviews: peerReviews.filter((r) => r.brand !== 'cardekho').length,
       total_live_inventory: totalLiveInventory,
       excluded_inventory: excludedInventory,
       total_listed_inventory: totalLiveInventory + excludedInventory,
@@ -1142,16 +1149,17 @@ async function main() {
       privacy_guarantee: 'Extracted with personalData=false and stripped at ingestion. Zero reviewer names, user IDs, profile URLs, avatars, or phone numbers exist anywhere in /data.',
     },
     formula: {
+      name: '90-Day-Weighted Health Score (70% Current Quarter / 30% History)',
       max_score: 100,
       cutoff_at_risk: 75,
       cutoff_critical: 55,
       cutoff_strong: 88,
-      why_75: 'A hub at Spinny’s median lifetime rating (4.7★ = 29.8/35), flat recent trend (22.0/30), ~8% unbiased 90-day 1–2★ share (18.3/25), and ~500 lifetime reviews (6.9/10) scores 77.0. Dropping below 75 requires either a material recent rating slide (≤ −0.25★), 1–2★ complaints jumping past ~12–15%, or a structurally weak lifetime rating (< 4.4★) — the exact threshold where hub CX stops delivering Spinny’s “Assured” promise.',
+      why_75: 'Weighted 70% toward current-quarter CX (35% 90d 1–2★ share + 35% 90d direction) and only 30% toward history (20% lifetime ★ + 10% depth) so deteriorating hubs drop below 75 immediately rather than hiding behind years of legacy 5★ reviews. A healthy hub at Spinny’s median lifetime rating (4.7★ = 17.0/20), flat trend (25.0/35), ~8% 90d 1–2★ share (27.0/35), and ~500 reviews (6.9/10) scores 75.9 — crossing ~11–12% 90d low-star share or sliding −0.20★ pushes it under 75.',
       weights: [
-        { key: 'rating_pts', label: 'Lifetime Google Rating', max: 35, rule: 'Linearly scales 3.0★ (0 pts) → 5.0★ (35 pts).' },
-        { key: 'trend_pts', label: 'Recent 90d Direction vs. Prior 6m / Lifetime', max: 30, rule: 'Flat (0.00★) = 22 pts; negative slides deduct 11 pts/★ (0 at −2.0★); gains add 16 pts/★ (30 at +0.5★).' },
-        { key: 'low_star_pts', label: 'True 90-Day 1–2★ Share', max: 25, rule: '0% low-star = 25 pts, scaling linearly to 0 pts at ≥ 30% unbiased 90-day 1–2★ share.' },
-        { key: 'volume_pts', label: 'Lifetime Review Depth', max: 10, rule: 'Log-scaled confidence from lifetime review volume: log10(n + 1) / 3.9 × 10.' },
+        { key: 'low_star_pts', label: '90-Day 1–2★ Share (Current)', max: 35, rule: '0% low-star = 35 pts, scaling linearly to 0 pts at ≥ 35% 90-day 1–2★ share.' },
+        { key: 'trend_pts', label: '90-Day Direction vs. Prior 6m (Current)', max: 35, rule: 'Flat (0.00★) = 25 pts; slides deduct 12.5 pts/★ (0 at −2.0★); gains add 20 pts/★ (35 at +0.5★).' },
+        { key: 'rating_pts', label: 'Lifetime Google Rating (History)', max: 20, rule: 'Linearly scales 3.0★ (0 pts) → 5.0★ (20 pts). Capped at 20% weight so legacy history cannot mask a bad quarter.' },
+        { key: 'volume_pts', label: 'Lifetime Review Depth (History)', max: 10, rule: 'Log-scaled confidence from lifetime review volume: log10(n + 1) / 3.9 × 10.' },
       ],
     },
     kpis: {
@@ -1184,9 +1192,10 @@ async function main() {
       truevalue: truevalueSummary.monthly_series,
     },
     peers: {
-      brands: [spinnyPeerView, cars24Summary, truevalueSummary, cardekhoSummary],
+      brands: [spinnyPeerView, cars24Summary, truevalueSummary],
       same_format_comparison: sameFormatComparison,
       head_to_head_metros: headToHeadMetros,
+      excluded_peer_footnote: 'CarDekho was audited across India’s top 20 cities and excluded from peer comparisons: only 4 operational branded CarDekho retail stores remain active on Google Maps (total n = 4 reviews in 9 months) following CarDekho’s pivot to an asset-light dealer marketplace.',
     },
     themes: themesOutput,
     format_breakdown: formatBreakdown,

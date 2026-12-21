@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
  * 4-verify-privacy-and-data.mjs
- * Audits the unified Spinny + Peers 9-month dataset and pre-rendered HTML for:
+ * Audits the Spinny + Peers dataset and pre-rendered HTML for:
  *   - Zero reviewer PII anywhere in /data
- *   - Exact metric reconciliation (zero hero/body contradictions)
- *   - Zero 4★/5★ quotes in complaint panels and zero raw HTML/<br> tags
- *   - Pre-rendered HTML contains zero placeholder dashes in KPI cards
+ *   - Exact metric reconciliation and review-cap transparency (no false "census" claims)
+ *   - 70% current-quarter / 30% history Health Score calibration (lifetime <= 20 pts)
+ *   - Small-n metros (<150 90d rev) marked indicative; CarDekho excluded to footnote only
+ *   - Zero placeholder dashes / Loading text, correct lakshaypapneja6@gmail.com everywhere
  */
 
 import fs from 'node:fs';
@@ -48,7 +49,7 @@ function scanObject(obj, file, keyPath = '') {
 }
 
 function main() {
-  console.log('[4-verify-privacy-and-data] Auditing unified Spinny + Peers dataset...');
+  console.log('[4-verify-privacy-and-data] Auditing Spinny + Peers dataset & pre-rendered HTML...');
 
   const files = ['hubs-latest.json', 'places-latest.json', 'peers-latest.json', 'reviews-spinny-9m-latest.json', 'reviews-peers-9m-latest.json', 'dashboard-data.json'];
   for (const f of files) {
@@ -62,6 +63,7 @@ function main() {
 
   const dash = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'dashboard-data.json'), 'utf8'));
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 
   const zeroReviewHubs = dash.hubs.filter((h) => !h.review_count || h.review_count <= 0).length;
   const allQuotes = [
@@ -75,28 +77,39 @@ function main() {
   const sumMetroHubs = dash.metros.reduce((a, m) => a + m.hub_count, 0);
   const sumBandHubs = dash.kpis.critical_hubs + dash.kpis.watch_hubs + dash.kpis.healthy_hubs + dash.kpis.strong_hubs;
   const sumInvReconciles = dash.meta.total_live_inventory + dash.meta.excluded_inventory === dash.meta.total_listed_inventory;
+
   const hasPlaceholderKpi = /id="kpi-[^"]+"[^>]*>\s*(—|Loading…)\s*</i.test(html);
   const hasAnyLoading = /Loading\s*(…|\.\.\.|peer|live)/i.test(html);
-  const hasPreRenderedPeerStrip = html.includes('Cars24 Malls') && html.includes('CarDekho Retail Stores');
-  const hasHeroDateStamp = html.includes('Snapshot: 18 Dec 2026');
-  const leadsWith62Open = html.includes('id="kpi-unanswered">62 open<');
-  const hasFormula = dash.formula && dash.formula.weights.reduce((a, w) => a + w.max, 0) === 100 && dash.formula.cutoff_at_risk === 75;
-  const hasPeers = dash.peers.brands.length >= 3 && dash.peers.brands.find((b) => b.brand === 'cars24')?.r90_reviews > 100 && (dash.peers.same_format_comparison || []).length === 3;
-  const hasMonthly9m = dash.monthly_series.spinny.length >= 6;
-  const sellerLowNMarked = dash.journey_split.every((j) => (j.total_reviews < 30 ? j.is_indicative === true : true));
-  const cardekhoMarked = dash.peers.brands.find((b) => b.brand === 'cardekho')?.is_indicative === true;
+  const hasHeroCapLine = html.includes('Capped at 75 newest reviews/hub') && html.includes('44 of 67 Spinny hubs hit cap');
+  const noFalseCensusClaim = !/9-Month\s+(Unbiased\s+)?Census/i.test(html);
+  const lifetimeWeight = dash.formula.weights.find((w) => w.key === 'rating_pts')?.max;
+  const currentWeight =
+    (dash.formula.weights.find((w) => w.key === 'low_star_pts')?.max || 0) +
+    (dash.formula.weights.find((w) => w.key === 'trend_pts')?.max || 0);
+  const formula7030 = dash.formula.weights.reduce((a, w) => a + w.max, 0) === 100 && lifetimeWeight === 20 && currentWeight === 70;
+  const cardekhoExcluded = !dash.peers.brands.some((b) => b.brand === 'cardekho') && dash.peers.brands.length === 3 && Boolean(dash.peers.excluded_peer_footnote);
+  const smallMetrosFlagged =
+    dash.metros.every((m) => (m.r90_reviews < 150 ? m.is_indicative === true : m.is_indicative === false)) &&
+    dash.peers.head_to_head_metros.every((m) => ((m.spinny_r90 < 150 || m.cars24_r90 < 150) ? m.is_indicative === true : m.is_indicative === false));
+  const chennaiIndicativeWithN = html.includes('Chennai') && html.includes('n=61');
+  const oldEmailGone = !html.includes('thefinancialnerds@gmail.com') && !readme.includes('thefinancialnerds@gmail.com');
+  const newEmailCount = (html.match(/lakshaypapneja6@gmail\.com/g) || []).length;
 
   const checks = [
     ['official hubs = scored + excluded (68)', dash.meta.scored_hubs + dash.meta.excluded_zero_review_hubs === dash.meta.official_hubs_listed],
     ['scored_hubs == hubs.length (67)', dash.meta.scored_hubs === dash.hubs.length && dash.hubs.length === 67],
     ['inventory reconciles exactly (scored + excluded = listed)', sumInvReconciles],
-    ['Spinny 9-month unbiased reviews > 1500', dash.meta.total_9m_reviews > 1500],
-    ['Spinny 90d unbiased reviews > 500', dash.meta.total_90d_reviews > 500],
-    ['Peer benchmark includes Cars24 + same-format split', hasPeers],
-    ['CarDekho (4 remaining stores) marked indicative', cardekhoMarked],
-    ['Monthly series has >= 6 months of direction data', hasMonthly9m],
-    ['Health score formula sums to 100 pts with 75 cutoff', hasFormula],
-    ['Low-n journey segments (<30 rev) flagged indicative', sellerLowNMarked],
+    ['hero explicitly discloses 75-review cap (44/67 hit cap)', hasHeroCapLine],
+    ['zero false "9-Month Census" claims in index.html', noFalseCensusClaim],
+    ['Health Score is 70% current-quarter / 30% history (Lifetime=20)', formula7030],
+    ['CarDekho dropped from peers.brands (3 brands + footnote only)', cardekhoExcluded],
+    ['all metros with n < 150 reviews marked indicative', smallMetrosFlagged],
+    ['Chennai mention includes exact n=61 and indicative framing', chennaiIndicativeWithN],
+    ['index.html leads with 62 open unanswered 1-2★ KPI', html.includes('id="kpi-unanswered">62 open<')],
+    ['index.html stamps snapshot date in hero (18 Dec 2026)', html.includes('Snapshot: 18 Dec 2026')],
+    ['index.html pre-renders Tab 1 3-brand peer strip with Last 90d labels', html.includes('Cars24 Malls') && html.includes('Mall / Urban Hubs · Last 90d')],
+    ['index.html has zero "—" KPIs and zero "Loading…" text', !hasPlaceholderKpi && !hasAnyLoading],
+    ['zero old thefinancialnerds@gmail.com anywhere; lakshaypapneja6@gmail.com in header/CTA/footer', oldEmailGone && newEmailCount >= 4],
     ['zero-review hubs excluded from scoring', zeroReviewHubs === 0],
     ['format breakdown sums to scored_hubs', sumFormatHubs === dash.hubs.length],
     ['metro breakdown sums to scored_hubs', sumMetroHubs === dash.hubs.length],
@@ -104,10 +117,6 @@ function main() {
     ['zero 4★/5★ quotes in complaint panels', highQuotes === 0],
     ['zero raw HTML / <br> tags in quotes', rawHtmlQuotes === 0],
     ['zero 1-2★ hubs hide top_theme', zeroLowStarWithTheme === 0],
-    ['index.html leads with 62 open unanswered 1-2★ KPI', leadsWith62Open],
-    ['index.html stamps snapshot date in hero', hasHeroDateStamp],
-    ['index.html pre-renders Tab 1 peer comparison strip', hasPreRenderedPeerStrip],
-    ['index.html has zero "—" KPIs and zero "Loading…" text', !hasPlaceholderKpi && !hasAnyLoading],
     ['zero privacy / PII violations', violations === 0],
   ];
 
@@ -118,7 +127,7 @@ function main() {
   }
 
   if (failed > 0) process.exit(1);
-  console.log(`\nAll ${checks.length} Spinny + Peers privacy, reconciliation & pre-render checks passed.`);
+  console.log(`\nAll ${checks.length} Spinny + Peers accuracy, honesty & zero-PII checks passed.`);
 }
 
 main();

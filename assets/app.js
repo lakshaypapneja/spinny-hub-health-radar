@@ -109,13 +109,13 @@
     const { meta, kpis, peers, themes, formula } = DATA;
     const cars24B = peers.brands.find((b) => b.brand === 'cars24') || {};
     const mtvB = peers.brands.find((b) => b.brand === 'truevalue') || {};
-    const cdkB = peers.brands.find((b) => b.brand === 'cardekho') || {};
     const sf = peers.same_format_comparison || [];
     const mallRow = sf[0] || {};
     const parkRow = sf[1] || {};
+    const allRow = sf[2] || {};
     const humanDate = fmtHumanDate(meta.snapshot_date);
 
-    $('hero-snapshot-badge').textContent = `Snapshot: ${humanDate} · ${meta.scored_hubs} Hubs vs. Cars24 & Peers`;
+    $('hero-snapshot-badge').textContent = `Snapshot: ${humanDate} · 9m Pull (${meta.max_reviews_per_hub_cap}/hub cap) · 90d KPIs`;
     $('hero-date-inline').textContent = humanDate;
     $('pull-date').textContent = meta.snapshot_date;
     $('meta-hubs').textContent = `${meta.scored_hubs} scored`;
@@ -128,7 +128,7 @@
 
     // KPI #1: Lead with concrete unanswered 1-2★ count (ops head can fix this week!)
     $('kpi-unanswered').textContent = `${kpis.unanswered_low_90d} open`;
-    $('kpi-unanswered-sub').textContent = `${kpis.unanswered_low_90d} of ${kpis.true_90d_low_star_count} 90d 1–2★ unanswered (${kpis.owner_reply_rate_low_90d}% replied) · Click to filter →`;
+    $('kpi-unanswered-sub').textContent = `Last 90d (Sep 19–Dec 18): ${kpis.unanswered_low_90d} of ${kpis.true_90d_low_star_count} open (${kpis.owner_reply_rate_low_90d}% replied) · Click →`;
 
     // KPI #2: Same-format Mall Hub Gap vs Cars24
     const mallGap = mallRow.gap_pp;
@@ -137,11 +137,11 @@
       peerEl.textContent = mallGap > 0 ? `+${mallGap}pp worse` : `${mallGap}pp better`;
       peerEl.className = `kpi-value mono ${mallGap > 0.5 ? 'text-danger' : 'text-strong'}`;
     }
-    $('kpi-peer-gap-sub').textContent = `Spinny Car Hubs ${mallRow.spinny_low_share}% (n=${fmtNum(mallRow.spinny_r90)}) vs Cars24 Malls ${mallRow.cars24_low_share}% (n=${fmtNum(mallRow.cars24_r90)})`;
+    $('kpi-peer-gap-sub').textContent = `Last 90d: Spinny Car Hubs ${mallRow.spinny_low_share}% (n=${fmtNum(mallRow.spinny_r90)}) vs Cars24 Malls ${mallRow.cars24_low_share}% (n=${fmtNum(mallRow.cars24_r90)})`;
 
-    // KPI #3: Single unified unbiased 90d 1-2★ share
+    // KPI #3: Single capped 90d 1-2★ share
     $('kpi-lowstar').textContent = fmtPct(kpis.true_90d_low_star_share);
-    $('kpi-lowstar-sub').textContent = `${kpis.true_90d_low_star_count} / ${fmtNum(meta.total_90d_reviews)} newest 90d reviews · avg ${kpis.true_90d_rating}★`;
+    $('kpi-lowstar-sub').textContent = `Last 90d: ${kpis.true_90d_low_star_count} / ${fmtNum(meta.total_90d_reviews)} capped newest rev · avg ${kpis.true_90d_rating}★`;
 
     // KPI #4: Hub Direction
     const dirDeltaStr =
@@ -149,43 +149,46 @@
         ? `${kpis.direction_rating_delta >= 0 ? '+' : ''}${kpis.direction_rating_delta.toFixed(2)}★ vs prior 6m`
         : '90d vs prior 6m';
     $('kpi-direction').textContent = `${kpis.sliding_hubs_count}↓ / ${kpis.improving_hubs_count}↑`;
-    $('kpi-direction-sub').textContent = `Sliding vs. improving hubs · ${dirDeltaStr} (n=${fmtNum(meta.total_prior_6m_reviews)} prior)`;
+    $('kpi-direction-sub').textContent = `90d vs prior 6m: ${dirDeltaStr} (n=${fmtNum(meta.total_prior_6m_reviews)} prior)`;
 
-    // KPI #5: Snapshot-stamped At-Risk Inventory
+    // KPI #5: Snapshot-stamped At-Risk Inventory (using 70% current-quarter score)
     $('kpi-inv-date-tag').textContent = humanDate;
     $('kpi-inv-risk').textContent = `${fmtNum(kpis.inventory_at_risk)} cars`;
-    $('kpi-inv-risk-sub').textContent = `As of ${humanDate} · ${kpis.inventory_at_risk_share}% of ${fmtNum(meta.total_live_inventory)} cars in ${kpis.at_risk_hubs_count} hubs <75 (moves daily)`;
+    $('kpi-inv-risk-sub').textContent = `Point-in-time ${humanDate} · ${kpis.inventory_at_risk_share}% of ${fmtNum(meta.total_live_inventory)} cars in ${kpis.at_risk_hubs_count} hubs <75 (moves daily)`;
 
     const top1 = themes[0];
     const top2 = themes[1];
+    const highNDeficit = (peers.head_to_head_metros || []).find((m) => !m.is_indicative && m.gap_pp > 0);
+    const chennaiRow = (peers.head_to_head_metros || []).find((m) => m.metro === 'Chennai');
     $('kpi-insight-note').innerHTML = `
-      <strong>Executive Takeaway (Snapshot ${esc(humanDate)} · n = ${fmtNum(meta.total_90d_reviews)} unbiased 90d reviews):</strong>
-      <strong>${kpis.unanswered_low_90d} recent 1–2★ reviews remain unanswered</strong> across Spinny’s 67 hubs — an immediate fix this week.
+      <strong>Executive Takeaway (Last 90d: Sep 19–Dec 18 · Snapshot ${esc(humanDate)} · capped at ${meta.max_reviews_per_hub_cap}/hub, ${meta.hubs_at_review_cap}/67 hit cap):</strong>
+      <strong>${kpis.unanswered_low_90d} recent 1–2★ reviews remain unanswered</strong> — an immediate fix this week.
       At the exact same format, Spinny’s <strong>Mall/Urban Car Hubs (${mallRow.spinny_hubs})</strong> run <strong>+${mallRow.gap_pp}pp worse than Cars24 Mall Hubs</strong> (${mallRow.spinny_low_share}% vs ${mallRow.cars24_low_share}% 1–2★), whereas <strong>Spinny Parks (${parkRow.spinny_hubs})</strong> beat Cars24 Yards by <strong>${Math.abs(parkRow.gap_pp)}pp</strong> (${parkRow.spinny_low_share}% vs ${parkRow.cars24_low_share}%).
-      <strong>${fmtNum(kpis.inventory_at_risk)} cars (${kpis.inventory_at_risk_share}%)</strong> sit in ${kpis.at_risk_hubs_count} hubs &lt;75 as of ${esc(humanDate)} — led by <strong>${esc(top1?.label)}</strong> (${top1?.share_90d}%, n=${top1?.count_90d}) and <strong>${esc(top2?.label)}</strong> (${top2?.share_90d}%, n=${top2?.count_90d}).
+      ${highNDeficit ? `Among high-volume metros (n≥150 each), <strong>${esc(highNDeficit.metro)}</strong> shows a <strong>+${highNDeficit.gap_pp}pp</strong> deficit vs. Cars24 (n=${highNDeficit.spinny_r90} vs n=${highNDeficit.cars24_r90})` : ''}${chennaiRow ? `; Chennai is sharpest at +${chennaiRow.gap_pp}pp (<em>indicative</em>, n=${chennaiRow.spinny_r90} vs n=${chennaiRow.cars24_r90})` : ''}.
+      Under the <strong>70% current-quarter Health Score</strong>, <strong>${fmtNum(kpis.inventory_at_risk)} cars (${kpis.inventory_at_risk_share}%)</strong> sit in ${kpis.at_risk_hubs_count} hubs &lt;75 as of ${esc(humanDate)} — led by <strong>${esc(top1?.label)}</strong> (${top1?.share_90d}%, n=${top1?.count_90d}) and <strong>${esc(top2?.label)}</strong> (${top2?.share_90d}%, n=${top2?.count_90d}).
     `;
 
-    // Tab 1 Same-Format Peer Comparison Strip
+    // Tab 1 Same-Format Peer Comparison Strip (3 high-n peer formats + All Combined; CarDekho moved strictly to footnote)
     $('landing-peer-strip').innerHTML = `
       <div class="peer-tile peer-tile-alert">
-        <div class="peer-tile-top"><span class="peer-tile-title">Mall / Urban Hubs</span><span class="pill pill-critical">+${mallRow.gap_pp}pp worse</span></div>
+        <div class="peer-tile-top"><span class="peer-tile-title">Mall / Urban Hubs · Last 90d</span><span class="pill pill-critical">+${mallRow.gap_pp}pp worse</span></div>
         <div class="peer-tile-stat mono text-danger">${mallRow.spinny_low_share}% vs ${mallRow.cars24_low_share}%</div>
         <div class="peer-tile-sub">Spinny (${mallRow.spinny_hubs} hubs, n=${fmtNum(mallRow.spinny_r90)}) vs Cars24 Malls (${mallRow.cars24_hubs} hubs, n=${fmtNum(mallRow.cars24_r90)}) · ${fmtNum(mallRow.spinny_cars)} Spinny cars</div>
       </div>
       <div class="peer-tile peer-tile-good">
-        <div class="peer-tile-top"><span class="peer-tile-title">Parks / Standalone Yards</span><span class="pill pill-strong">${parkRow.gap_pp}pp better</span></div>
+        <div class="peer-tile-top"><span class="peer-tile-title">Parks / Yards · Last 90d</span><span class="pill pill-strong">${parkRow.gap_pp}pp better</span></div>
         <div class="peer-tile-stat mono text-strong">${parkRow.spinny_low_share}% vs ${parkRow.cars24_low_share}%</div>
         <div class="peer-tile-sub">Spinny Parks (${parkRow.spinny_hubs} parks, n=${fmtNum(parkRow.spinny_r90)}) beat Cars24 Yards (${parkRow.cars24_hubs} yards, n=${fmtNum(parkRow.cars24_r90)})</div>
       </div>
       <div class="peer-tile">
-        <div class="peer-tile-top"><span class="peer-tile-title">OEM Benchmark: True Value</span><span class="pill pill-healthy">2.6% 1–2★</span></div>
-        <div class="peer-tile-stat mono text-plum">${mtvB.r90_avg_rating}★ avg</div>
-        <div class="peer-tile-sub">${mtvB.hub_count} Maruti True Value showrooms (n=${fmtNum(mtvB.r90_reviews)} 90d rev) · Median Health ${mtvB.median_health}</div>
+        <div class="peer-tile-top"><span class="peer-tile-title">All Hubs Combined · Last 90d</span><span class="pill pill-watch">+${allRow.gap_pp}pp vs C24</span></div>
+        <div class="peer-tile-stat mono text-plum">${allRow.spinny_low_share}% vs ${allRow.cars24_low_share}%</div>
+        <div class="peer-tile-sub">All 67 Spinny hubs (n=${fmtNum(allRow.spinny_r90)}, 75/hub cap) vs 25 Cars24 Hubs (n=${fmtNum(allRow.cars24_r90)}, 55/hub cap)</div>
       </div>
       <div class="peer-tile">
-        <div class="peer-tile-top"><span class="peer-tile-title">CarDekho Retail Stores</span><span class="indicative-badge">Rate suppressed · n=${cdkB.r90_reviews}</span></div>
-        <div class="peer-tile-stat mono text-plum">${cdkB.hub_count} stores</div>
-        <div class="peer-tile-sub">Only ${cdkB.hub_count} branded stores remain active across top 20 cities after CarDekho’s asset-light pivot (n=${cdkB.r90_reviews} 90d rev)</div>
+        <div class="peer-tile-top"><span class="peer-tile-title">OEM Peer: True Value · Last 90d</span><span class="pill pill-healthy">${mtvB.low_star_90d_share}% 1–2★</span></div>
+        <div class="peer-tile-stat mono text-plum">${mtvB.r90_avg_rating}★ avg</div>
+        <div class="peer-tile-sub">${mtvB.hub_count} Maruti True Value showrooms (n=${fmtNum(mtvB.r90_reviews)} 90d rev) · Median Health ${mtvB.median_health}</div>
       </div>
     `;
 
@@ -451,22 +454,20 @@
     const cdk = brands.find((b) => b.brand === 'cardekho') || {};
 
     const h2h = DATA.peers.head_to_head_metros || [];
-    const worstMetro = h2h[0];
+    const highNDeficit = h2h.find((m) => !m.is_indicative && m.gap_pp > 0);
+    const worstAny = h2h[0];
     const gapVsC24 = sp.low_star_90d_share != null && c24.low_star_90d_share != null ? round1(sp.low_star_90d_share - c24.low_star_90d_share) : null;
     const gapSentence =
       gapVsC24 != null
         ? gapVsC24 > 0
-          ? `Spinny’s unbiased 90-day 1–2★ share (${sp.low_star_90d_share}%, n=${fmtNum(sp.r90_reviews)}) runs <strong>+${gapVsC24} percentage points higher than Cars24 Retail Hubs</strong> (${c24.low_star_90d_share}%, n=${fmtNum(c24.r90_reviews)}) and compares to Maruti True Value at ${mtv.low_star_90d_share}% (n=${fmtNum(mtv.r90_reviews)}).`
-          : `Spinny’s unbiased 90-day 1–2★ share (${sp.low_star_90d_share}%, n=${fmtNum(sp.r90_reviews)}) beats Cars24 Retail Hubs (${c24.low_star_90d_share}%, n=${fmtNum(c24.r90_reviews)}) by <strong>${Math.abs(gapVsC24)}pp</strong> overall — while Maruti True Value sits at ${mtv.low_star_90d_share}% (n=${fmtNum(mtv.r90_reviews)}).`
+          ? `Over the last 90 days (capped newest-first sample: 75/hub Spinny, 55/hub peers), Spinny’s 1–2★ share (${sp.low_star_90d_share}%, n=${fmtNum(sp.r90_reviews)}) runs <strong>+${gapVsC24}pp higher than Cars24 Retail Hubs</strong> (${c24.low_star_90d_share}%, n=${fmtNum(c24.r90_reviews)}) — driven by Mall/Urban Hubs — while Maruti True Value sits at ${mtv.low_star_90d_share}% (n=${fmtNum(mtv.r90_reviews)}).`
+          : `Over the last 90 days, Spinny’s 1–2★ share (${sp.low_star_90d_share}%, n=${fmtNum(sp.r90_reviews)}) beats Cars24 Retail Hubs (${c24.low_star_90d_share}%, n=${fmtNum(c24.r90_reviews)}) by <strong>${Math.abs(gapVsC24)}pp</strong> overall.`
         : '';
 
     $('peer-verdict-text').innerHTML = `
       ${gapSentence}
-      ${
-        worstMetro && worstMetro.gap_pp > 0
-          ? ` Sharpest metro deficit vs. Cars24: <strong>${esc(worstMetro.metro)}</strong> (Spinny ${worstMetro.spinny_low_share}% vs. Cars24 ${worstMetro.cars24_low_share}%, <strong>+${worstMetro.gap_pp}pp</strong>).`
-          : ''
-      }
+      ${highNDeficit ? ` Largest high-volume metro deficit (n≥150 each): <strong>${esc(highNDeficit.metro)}</strong> (+${highNDeficit.gap_pp}pp, n=${highNDeficit.spinny_r90} vs n=${highNDeficit.cars24_r90}).` : ''}
+      ${worstAny && worstAny.is_indicative ? ` Sharpest indicative gap (n&lt;150): <strong>${esc(worstAny.metro)}</strong> (+${worstAny.gap_pp}pp, n=${worstAny.spinny_r90} vs n=${worstAny.cars24_r90}).` : ''}
     `;
 
     // 1a. Same-Format Head-to-Head Table (Spinny vs Cars24)
@@ -508,13 +509,13 @@
       )
       .join('');
 
-    $('peer-cardekho-note').innerHTML = `<strong>Note on CarDekho:</strong> ${esc(cdk.note || '')}`;
+    $('peer-cardekho-note').innerHTML = `<strong>Footnote — CarDekho excluded:</strong> ${esc(DATA.peers.excluded_peer_footnote || '')}`;
 
     $('peer-h2h-tbody').innerHTML = h2h
       .map(
         (m) => `
         <tr>
-          <td><strong>${esc(m.metro)}</strong></td>
+          <td><strong>${esc(m.metro)}</strong> ${m.is_indicative ? '<span class="indicative-badge">Indicative · n&lt;150</span>' : ''}</td>
           <td class="num mono">${fmtPct(m.spinny_low_share)} <span style="font-size:10.5px;color:var(--text-subtle);">(n=${m.spinny_r90})</span></td>
           <td class="num mono">${fmtPct(m.cars24_low_share)} <span style="font-size:10.5px;color:var(--text-subtle);">(n=${m.cars24_r90})</span></td>
           <td class="num mono ${m.gap_pp > 0 ? 'delta-neg' : m.gap_pp < 0 ? 'delta-pos' : 'delta-flat'}">${m.gap_pp > 0 ? '+' : ''}${m.gap_pp}pp</td>
@@ -615,9 +616,9 @@
           </div>
 
           <div class="score-math-grid">
-            <div class="score-math-cell"><div class="score-math-lbl">Lifetime (35)</div><div class="score-math-val">${h.score_breakdown.rating_pts}</div></div>
-            <div class="score-math-cell"><div class="score-math-lbl">Trend (30)</div><div class="score-math-val">${h.score_breakdown.trend_pts}</div></div>
-            <div class="score-math-cell"><div class="score-math-lbl">1–2★ (25)</div><div class="score-math-val">${h.score_breakdown.low_star_pts}</div></div>
+            <div class="score-math-cell"><div class="score-math-lbl">90d 1–2★ (35)</div><div class="score-math-val">${h.score_breakdown.low_star_pts}</div></div>
+            <div class="score-math-cell"><div class="score-math-lbl">Direction (35)</div><div class="score-math-val">${h.score_breakdown.trend_pts}</div></div>
+            <div class="score-math-cell"><div class="score-math-lbl">Lifetime (20)</div><div class="score-math-val">${h.score_breakdown.rating_pts}</div></div>
             <div class="score-math-cell"><div class="score-math-lbl">Depth (10)</div><div class="score-math-val">${h.score_breakdown.volume_pts}</div></div>
           </div>
 
@@ -743,7 +744,7 @@
       .map(
         (m) => `
         <tr class="clickable-row" data-jump-metro="${esc(m.metro)}">
-          <td><strong>${esc(m.metro)}</strong></td>
+          <td><strong>${esc(m.metro)}</strong> ${m.is_indicative ? '<span class="indicative-badge">Indicative · n&lt;150</span>' : ''}</td>
           <td>${esc(m.state)}</td>
           <td class="num mono">${m.hub_count}</td>
           <td class="num mono">${fmtNum(m.inventory_count)}</td>
@@ -764,8 +765,8 @@
     const f = DATA.formula;
     $('method-scope-list').innerHTML = `
       <li><strong>Official Spinny Directory:</strong> <strong>${m.official_hubs_listed}</strong> active hubs across <strong>${m.distinct_cities}</strong> cities (<strong>${m.distinct_metros}</strong> metros, <strong>${m.distinct_states}</strong> states). <strong>${m.scored_hubs} scored hubs hold ${fmtNum(m.total_live_inventory)} live cars</strong> (+${m.excluded_inventory} cars at ${m.excluded_zero_review_hubs} unreviewed Indore hub = ${fmtNum(m.total_listed_inventory)} listed).</li>
-      <li><strong>Spinny 9-Month Unbiased Census:</strong> <strong>${fmtNum(m.total_9m_reviews)}</strong> chronological newest-first reviews (<code>${m.cutoff_date} → ${m.snapshot_date}</code>, cap ${m.max_reviews_per_hub_cap}/hub; ${m.hubs_at_review_cap} high-volume hubs hit cap). Includes <strong>${fmtNum(m.total_90d_reviews)}</strong> recent 90-day reviews and <strong>${fmtNum(m.total_prior_6m_reviews)}</strong> prior 6-month reviews.</li>
-      <li><strong>Peer Benchmark Pull (Identical Window):</strong> <strong>${fmtNum(m.total_peer_9m_reviews)}</strong> chronological newest-first reviews across 25 Cars24 Retail Hubs, 15 Maruti True Value showrooms, and 4 remaining CarDekho retail stores.</li>
+      <li><strong>Spinny 9-Month Capped Newest-First Sample:</strong> <strong>${fmtNum(m.total_9m_reviews)}</strong> chronological newest-first reviews (<code>${m.cutoff_date} → ${m.snapshot_date}</code>), <strong>capped at ${m.max_reviews_per_hub_cap} reviews/hub</strong> (<strong>${m.hubs_at_review_cap} of ${m.scored_hubs}</strong> hubs hit the 75-review cap over 9 months; ${m.hubs_at_review_cap_90d} hit cap inside 90d, so high-volume hubs are under-weighted relative to an uncapped pull). Split into <strong>${fmtNum(m.total_90d_reviews)}</strong> Last-90d reviews and <strong>${fmtNum(m.total_prior_6m_reviews)}</strong> Prior-6m reviews.</li>
+      <li><strong>Peer Benchmark Pull (Same Window, 55/hub cap):</strong> <strong>${fmtNum(m.total_peer_9m_reviews)}</strong> chronological newest-first reviews across 25 Cars24 Retail Hubs (${m.cars24_hubs_at_cap}/25 hit 55 cap) and 15 Maruti True Value showrooms. <em>${esc(DATA.peers.excluded_peer_footnote)}</em></li>
       <li><strong>LLM Classification Coverage:</strong> <strong>${fmtNum(m.llm_classified_reviews)}</strong> 1–3★ text reviews classified via <code>${esc(m.llm_model)}</code> + deterministic keyword rules.</li>
     `;
 
@@ -815,11 +816,11 @@
       </div>
 
       <div>
-        <h3 class="drawer-section-title">Auditable Health Score Breakdown (${h.health_score} / 100)</h3>
+        <h3 class="drawer-section-title">90d-Weighted Health Score Breakdown (${h.health_score} / 100 · 70% Current / 30% History)</h3>
         <div class="score-math-grid">
-          <div class="score-math-cell"><div class="score-math-lbl">Lifetime /35</div><div class="score-math-val">${b.rating_pts}</div></div>
-          <div class="score-math-cell"><div class="score-math-lbl">Direction /30</div><div class="score-math-val">${b.trend_pts}</div></div>
-          <div class="score-math-cell"><div class="score-math-lbl">90d 1–2★ /25</div><div class="score-math-val">${b.low_star_pts}</div></div>
+          <div class="score-math-cell"><div class="score-math-lbl">90d 1–2★ /35</div><div class="score-math-val">${b.low_star_pts}</div></div>
+          <div class="score-math-cell"><div class="score-math-lbl">Direction /35</div><div class="score-math-val">${b.trend_pts}</div></div>
+          <div class="score-math-cell"><div class="score-math-lbl">Lifetime /20</div><div class="score-math-val">${b.rating_pts}</div></div>
           <div class="score-math-cell"><div class="score-math-lbl">Volume /10</div><div class="score-math-val">${b.volume_pts}</div></div>
         </div>
       </div>
