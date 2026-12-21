@@ -5,7 +5,7 @@
     "snapshot_date": "2026-12-18",
     "cutoff_date": "2026-03-23",
     "window_days": 270,
-    "generated_at": "2026-12-21T06:20:07.256Z",
+    "generated_at": "2026-12-21T06:31:22.736Z",
     "official_hubs_listed": 68,
     "scored_hubs": 67,
     "excluded_zero_review_hubs": 1,
@@ -2928,6 +2928,63 @@
       }
     }
   ],
+  "bifurcation": {
+    "healthy_ge_75": {
+      "hubs": 31,
+      "cars": 4501,
+      "cars_share": 48.7,
+      "r90_n": 1716,
+      "r90_avg": 4.79,
+      "r90_low_n": 69,
+      "r90_low_share": 4,
+      "prior_n": 308,
+      "prior_avg": 4.6,
+      "prior_low_n": 27,
+      "prior_low_share": 8.8,
+      "improving": 9,
+      "stable": 18,
+      "sliding": 2
+    },
+    "at_risk_lt_75": {
+      "hubs": 36,
+      "cars": 4746,
+      "cars_share": 51.3,
+      "r90_n": 1226,
+      "r90_avg": 4.09,
+      "r90_low_n": 257,
+      "r90_low_share": 21,
+      "prior_n": 652,
+      "prior_avg": 4.29,
+      "prior_low_n": 110,
+      "prior_low_share": 16.9,
+      "improving": 3,
+      "stable": 9,
+      "sliding": 21
+    },
+    "critical_lt_55": {
+      "hubs": 12,
+      "cars": 1520,
+      "cars_share": 16.4,
+      "r90_n": 258,
+      "r90_avg": 3.14,
+      "r90_low_n": 115,
+      "r90_low_share": 44.6,
+      "prior_n": 386,
+      "prior_avg": 4.27,
+      "prior_low_n": 66,
+      "prior_low_share": 17.1,
+      "improving": 0,
+      "stable": 2,
+      "sliding": 8
+    }
+  },
+  "journey_coverage": {
+    "classified_n": 315,
+    "total_90d_n": 2942,
+    "classified_share": 10.7,
+    "unspecified_n": 2627,
+    "unspecified_share": 89.3
+  },
   "journey_split": [
     {
       "role": "buyer",

@@ -1111,6 +1111,55 @@ async function main() {
   const spinny90dLowShare = total90Reviews > 0 ? round((total90Low / total90Reviews) * 100, 1) : 0;
   const spinnyPriorLowShare = totalPriorReviews > 0 ? round((totalPriorLow / totalPriorReviews) * 100, 1) : null;
 
+  // Compute top-half (>=75) vs bottom-half (<75) bifurcation so fleet +0.11★ vs 36 at-risk hubs reconciles explicitly
+  const calcGroupWindow = (groupHubs) => {
+    const codes = new Set(groupHubs.map((h) => h.code));
+    let r90 = 0, l90 = 0, r90Sum = 0, pr = 0, lpr = 0, prSum = 0;
+    for (const r of spinnyReviews) {
+      if (!codes.has(r.hub_code)) continue;
+      const age = r.published_at ? daysBetween(r.published_at, refDateIso) : null;
+      if (age == null) continue;
+      if (age >= -2 && age <= 90) {
+        r90++;
+        r90Sum += r.rating;
+        if (r.rating <= 2) l90++;
+      } else if (age > 90 && age <= 272) {
+        pr++;
+        prSum += r.rating;
+        if (r.rating <= 2) lpr++;
+      }
+    }
+    return {
+      hubs: groupHubs.length,
+      cars: groupHubs.reduce((a, h) => a + h.inventory_count, 0),
+      cars_share: totalLiveInventory > 0 ? round((groupHubs.reduce((a, h) => a + h.inventory_count, 0) / totalLiveInventory) * 100, 1) : 0,
+      r90_n: r90,
+      r90_avg: r90 > 0 ? round(r90Sum / r90, 2) : null,
+      r90_low_n: l90,
+      r90_low_share: r90 > 0 ? round((l90 / r90) * 100, 1) : null,
+      prior_n: pr,
+      prior_avg: pr > 0 ? round(prSum / pr, 2) : null,
+      prior_low_n: lpr,
+      prior_low_share: pr > 0 ? round((lpr / pr) * 100, 1) : null,
+      improving: groupHubs.filter((h) => h.direction === 'improving').length,
+      stable: groupHubs.filter((h) => h.direction === 'stable').length,
+      sliding: groupHubs.filter((h) => h.direction === 'sliding').length,
+    };
+  };
+
+  const healthyGroup = calcGroupWindow(scoredHubs.filter((h) => h.health_score >= 75));
+  const atRiskGroup = calcGroupWindow(atRiskHubs);
+  const criticalGroup = calcGroupWindow(scoredHubs.filter((h) => h.health_score < 55));
+
+  const explicitClassified90 = (roleStats90d.buyer.kw_total || 0) + (roleStats90d.seller.kw_total || 0);
+  const journeyCoverage = {
+    classified_n: explicitClassified90,
+    total_90d_n: total90Reviews,
+    classified_share: total90Reviews > 0 ? round((explicitClassified90 / total90Reviews) * 100, 1) : 0,
+    unspecified_n: roleStats90d.general.kw_total,
+    unspecified_share: total90Reviews > 0 ? round((roleStats90d.general.kw_total / total90Reviews) * 100, 1) : 0,
+  };
+
   scoredHubs.sort((a, b) => a.health_score - b.health_score || b.inventory_count - a.inventory_count);
 
   const dashboard = {
@@ -1199,6 +1248,12 @@ async function main() {
     },
     themes: themesOutput,
     format_breakdown: formatBreakdown,
+    bifurcation: {
+      healthy_ge_75: healthyGroup,
+      at_risk_lt_75: atRiskGroup,
+      critical_lt_55: criticalGroup,
+    },
+    journey_coverage: journeyCoverage,
     journey_split: journeySplit,
     metros,
     priority_watchlist: priorityWatchlist,

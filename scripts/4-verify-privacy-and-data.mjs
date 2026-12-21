@@ -95,6 +95,19 @@ function main() {
   const oldEmailGone = !html.includes('thefinancialnerds@gmail.com') && !readme.includes('thefinancialnerds@gmail.com');
   const newEmailCount = (html.match(/lakshaypapneja6@gmail\.com/g) || []).length;
 
+  const appJs = fs.readFileSync(path.join(ROOT, 'assets', 'app.js'), 'utf8');
+  const nineMonthChartSpinnyOnly = !appJs.includes("label: 'Cars24 Hubs (25)'") && html.includes('Spinny 9-Month Direction: Monthly 1–2★ Share &amp; Volume');
+  const buyerCoverageAndFinding =
+    html.includes('315 / 2,942') &&
+    html.includes('32.3%') &&
+    html.includes('8.2%') &&
+    html.includes('89.3%');
+  const bifurcationReconciled =
+    dash.bifurcation &&
+    html.includes('Reconciling') &&
+    html.includes('8.8% → 4.0%') &&
+    html.includes('16.9% → 21.0%');
+
   const checks = [
     ['official hubs = scored + excluded (68)', dash.meta.scored_hubs + dash.meta.excluded_zero_review_hubs === dash.meta.official_hubs_listed],
     ['scored_hubs == hubs.length (67)', dash.meta.scored_hubs === dash.hubs.length && dash.hubs.length === 67],
@@ -105,6 +118,9 @@ function main() {
     ['CarDekho dropped from peers.brands (3 brands + footnote only)', cardekhoExcluded],
     ['all metros with n < 150 reviews marked indicative', smallMetrosFlagged],
     ['Chennai mention includes exact n=61 and indicative framing', chennaiIndicativeWithN],
+    ['9-month chart is Spinny-only (no mixed 3m/5m/9m peer lines)', nineMonthChartSpinnyOnly],
+    ['Buyer/Seller states 10.7% coverage (315/2,942) & leads with 32.3% vs 8.2%', buyerCoverageAndFinding],
+    ['Bifurcation reconciles fleet +0.11★ vs 36 at-risk hubs (8.8→4.0 vs 16.9→21.0)', bifurcationReconciled],
     ['index.html leads with 62 open unanswered 1-2★ KPI', html.includes('id="kpi-unanswered">62 open<')],
     ['index.html stamps snapshot date in hero (18 Dec 2026)', html.includes('Snapshot: 18 Dec 2026')],
     ['index.html pre-renders Tab 1 3-brand peer strip with Last 90d labels', html.includes('Cars24 Malls') && html.includes('Mall / Urban Hubs · Last 90d')],

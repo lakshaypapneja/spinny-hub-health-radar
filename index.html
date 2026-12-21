@@ -110,7 +110,7 @@
           <span class="kpi-tag">90d vs Prior 6m</span>
         </div>
         <div class="kpi-value mono text-warn" id="kpi-direction">23↓ / 12↑</div>
-        <div class="kpi-sub" id="kpi-direction-sub">90d vs prior 6m: +0.11★ vs prior 6m (n=960 prior)</div>
+        <div class="kpi-sub" id="kpi-direction-sub">Top 31 improved (8.8%→4%); bottom 36 slid (16.9%→21%)</div>
       </article>
       <article class="kpi-card kpi-card-highlight">
         <div class="kpi-header">
@@ -122,7 +122,10 @@
       </article>
     </section>
 
-    <div class="insight-strip" id="kpi-insight-note"><strong>Executive Takeaway (Last 90d: Sep 19–Dec 18 · Snapshot 18 Dec 2026 · capped at 75/hub, 44/67 hit cap):</strong> <strong>62 recent 1–2★ reviews remain unanswered</strong> — an immediate fix this week. At the exact same format, Spinny’s <strong>Mall/Urban Car Hubs (37)</strong> run <strong>+3.7pp worse than Cars24 Mall Hubs</strong> (12.7% vs 9% 1–2★), whereas <strong>Spinny Parks (18)</strong> beat Cars24 Yards by <strong>1.6pp</strong> (9.5% vs 11.1%). Among high-volume metros (n≥150 each), <strong>Hyderabad</strong> shows a <strong>+5.7pp</strong> deficit vs. Cars24 (n=302 vs n=159); Chennai is sharpest at +30.2pp (<em>indicative</em>, n=61 vs n=131). Under the <strong>70% current-quarter Health Score</strong>, <strong>4,746 cars (51.3%)</strong> sit in 36 hubs &lt;75 as of 18 Dec 2026 — led by <strong>Hub Staff &amp; Test-Drive Ops</strong> (58.5%, n=175) and <strong>Inspection &amp; Car Condition</strong> (28.1%, n=84).</div>
+    <div class="insight-strip" id="kpi-insight-note"><strong>Executive Takeaway (Last 90d: Sep 19–Dec 18 · Snapshot 18 Dec 2026 · capped at 75/hub, 44/67 hit cap):</strong> <strong>62 recent 1–2★ reviews remain unanswered</strong> — an immediate fix this week. At the exact same format, Spinny’s <strong>Mall/Urban Car Hubs (37)</strong> run <strong>+3.7pp worse than Cars24 Mall Hubs</strong> (12.7% vs 9% 1–2★), whereas <strong>Spinny Parks (18)</strong> beat Cars24 Yards by <strong>1.6pp</strong> (9.5% vs 11.1%). Among high-volume metros (n≥150 each), <strong>Hyderabad</strong> shows a <strong>+5.7pp</strong> deficit vs. Cars24 (n=302 vs n=159); Chennai is sharpest at +30.2pp (<em>indicative</em>, n=61 vs n=131). <strong>Buyer Signal (10.7% role coverage, 315/2,942 reviews):</strong> Explicit buyers are just <strong>9.9%</strong> of 90d reviews (n=291), yet <strong>32.3%</strong> are 1–2★ vs. <strong>8.2%</strong> for unspecified reviews (89.3% of corpus) — led by <strong>Hub Staff &amp; Test-Drive Ops</strong> (58.5%, n=175) and <strong>Inspection &amp; Car Condition</strong> (28.1%, n=84).</div>
+
+    <!-- Bifurcation Reconciliation: Why Fleet Average Improves While Half the Network Slides -->
+    <div class="bifurcation-strip" id="bifurcation-strip"><strong>Reconciling “Fleet Improving (+0.11★, 14.3% → 11.1%)” vs. “Half the Network At Risk (36/67 hubs, 51.3% of cars)”:</strong> The network is <strong>bifurcating</strong>. Improvement is concentrated in the <strong>top 31 healthy hubs (≥75, 4,501 cars)</strong>, where 1–2★ share fell from <strong>8.8% → 4.0%</strong> (69/1,716, 9↑ / 2↓) — pulling the high-volume weighted fleet average up. Meanwhile the <strong>bottom 36 at-risk hubs (&lt;75, 4,746 cars)</strong> deteriorated from <strong>16.9% → 21.0%</strong> (257/1,226, <strong>21↓ sliding</strong> vs 3↑), led by <strong>12 critical hubs</strong> at <strong>44.6%</strong> 1–2★ (115/258, 1,520 cars).</div>
 
     <!-- Transparent Health Score Formula & Why 75 Is the Cutoff (Visible up front!) -->
     <details class="formula-box">
@@ -195,10 +198,10 @@
         <article class="card">
           <div class="card-header">
             <div>
-              <h2>9-Month Direction: Monthly 1–2★ Share (Spinny vs. Cars24 vs. True Value)</h2>
-              <p class="card-sub">9-month capped newest-first pull (Apr–Dec 2026) · Hover for exact n per month (peers plotted where n ≥ 30)</p>
+              <h2>Spinny 9-Month Direction: Monthly 1–2★ Share &amp; Volume (Apr–Dec 2026)</h2>
+              <p class="card-sub">Spinny only (capped at 75 rev/hub; n = 3,902 across 9 months) · Peers excluded here because their 55/hub cap covers only 3–5 months — see matched Last-90d peer comparisons above &amp; in Tab 2</p>
             </div>
-            <span class="chip">9m Pull (Apr–Dec)</span>
+            <span class="chip">Spinny Only · 9m Pull</span>
           </div>
           <div class="chart-wrap">
             <canvas id="chart-monthly-direction"></canvas>
@@ -453,11 +456,12 @@
         <article class="card">
           <div class="card-header">
             <div>
-              <h2>2. Buyer vs. Seller Hub Friction Split (90d Unbiased)</h2>
-              <p class="card-sub">Explicit n shown on every cohort · Segments with n &lt; 30 are strictly labeled Indicative (low n)</p>
+              <h2>2. Explicit Buyer vs. Seller Signal (Covers 10.7% of 90d Corpus — 315 / 2,942)</h2>
+              <p class="card-sub">89.3% of 90d reviews do not state buy/sell role (General/Unspecified) · Sellers (n=24) are low-n and rate-suppressed</p>
             </div>
-            <span class="chip">Journey Role</span>
+            <span class="chip">10.7% Role Coverage</span>
           </div>
+          <div class="buyer-signal-callout" id="journey-lead-callout"><strong>Sharpest Finding on the Page (Coverage Caveat: 315 of 2,942 reviews = 10.7% matched; 89.3% General/Unspecified):</strong> Explicit <strong>Car Buyers are only 9.9%</strong> of 90d reviews (n=291), yet <strong>32.3% (94/291) are 1–2★</strong> — nearly <strong>4× the 8.2% rate</strong> (216/2,627) of unspecified reviews. Sellers are only n=24 (16 low-star), so the seller rate is suppressed as low-n.</div>
           <div id="journey-cards" class="journey-stack"></div>
         </article>
 

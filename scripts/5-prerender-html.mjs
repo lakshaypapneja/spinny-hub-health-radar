@@ -47,14 +47,34 @@ const dirDeltaStr =
     ? `${kpis.direction_rating_delta >= 0 ? '+' : ''}${kpis.direction_rating_delta.toFixed(2)}★ vs prior 6m`
     : '90d vs prior 6m';
 
+const buyerJ = (dash.journey_split || []).find((j) => j.role === 'buyer') || {};
+const sellerJ = (dash.journey_split || []).find((j) => j.role === 'seller') || {};
+const genJ = (dash.journey_split || []).find((j) => j.role === 'general') || {};
+const jCov = dash.journey_coverage || {};
+const bif = dash.bifurcation || {};
+const topG = bif.healthy_ge_75 || {};
+const botG = bif.at_risk_lt_75 || {};
+const critG = bif.critical_lt_55 || {};
+
 const insightHtml =
   `<strong>Executive Takeaway (Last 90d: Sep 19–Dec 18 · Snapshot ${esc(humanDate)} · capped at ${meta.max_reviews_per_hub_cap}/hub, ${meta.hubs_at_review_cap}/${meta.scored_hubs} hit cap):</strong> ` +
   `<strong>${kpis.unanswered_low_90d} recent 1–2★ reviews remain unanswered</strong> — an immediate fix this week. ` +
   `At the exact same format, Spinny’s <strong>Mall/Urban Car Hubs (${mallRow.spinny_hubs})</strong> run <strong>+${mallRow.gap_pp}pp worse than Cars24 Mall Hubs</strong> (${mallRow.spinny_low_share}% vs ${mallRow.cars24_low_share}% 1–2★), whereas <strong>Spinny Parks (${parkRow.spinny_hubs})</strong> beat Cars24 Yards by <strong>${Math.abs(parkRow.gap_pp)}pp</strong> (${parkRow.spinny_low_share}% vs ${parkRow.cars24_low_share}%). ` +
   (highNDeficit ? `Among high-volume metros (n≥150 each), <strong>${esc(highNDeficit.metro)}</strong> shows a <strong>+${highNDeficit.gap_pp}pp</strong> deficit vs. Cars24 (n=${highNDeficit.spinny_r90} vs n=${highNDeficit.cars24_r90})` : '') +
   (chennaiRow ? `; Chennai is sharpest at +${chennaiRow.gap_pp}pp (<em>indicative</em>, n=${chennaiRow.spinny_r90} vs n=${chennaiRow.cars24_r90}). ` : '. ') +
-  `Under the <strong>70% current-quarter Health Score</strong>, <strong>${fmtNum(kpis.inventory_at_risk)} cars (${kpis.inventory_at_risk_share}%)</strong> sit in ${kpis.at_risk_hubs_count} hubs &lt;75 as of ${esc(humanDate)} — led by ` +
+  `<strong>Buyer Signal (${jCov.classified_share}% role coverage, ${jCov.classified_n}/${fmtNum(jCov.total_90d_n)} reviews):</strong> Explicit buyers are just <strong>${buyerJ.share_of_reviews}%</strong> of 90d reviews (n=${buyerJ.total_reviews}), yet <strong>${buyerJ.low_star_share}%</strong> are 1–2★ vs. <strong>${genJ.low_star_share}%</strong> for unspecified reviews (${genJ.share_of_reviews}% of corpus) — led by ` +
   `<strong>${esc(top1?.label)}</strong> (${top1?.share_90d}%, n=${top1?.count_90d}) and <strong>${esc(top2?.label)}</strong> (${top2?.share_90d}%, n=${top2?.count_90d}).`;
+
+const fmtPct1 = (n) => (n == null ? '—' : `${Number(n).toFixed(1)}%`);
+
+const bifurcationHtml =
+  `<strong>Reconciling “Fleet Improving (+${kpis.direction_rating_delta.toFixed(2)}★, ${fmtPct1(kpis.prior_6m_low_star_share)} → ${fmtPct1(kpis.true_90d_low_star_share)})” vs. “Half the Network At Risk (${botG.hubs}/${meta.scored_hubs} hubs, ${fmtPct1(botG.cars_share)} of cars)”:</strong> ` +
+  `The network is <strong>bifurcating</strong>. Improvement is concentrated in the <strong>top ${topG.hubs} healthy hubs (≥75, ${fmtNum(topG.cars)} cars)</strong>, where 1–2★ share fell from <strong>${fmtPct1(topG.prior_low_share)} → ${fmtPct1(topG.r90_low_share)}</strong> (${topG.r90_low_n}/${fmtNum(topG.r90_n)}, ${topG.improving}↑ / ${topG.sliding}↓) — pulling the high-volume weighted fleet average up. Meanwhile the <strong>bottom ${botG.hubs} at-risk hubs (&lt;75, ${fmtNum(botG.cars)} cars)</strong> deteriorated from <strong>${fmtPct1(botG.prior_low_share)} → ${fmtPct1(botG.r90_low_share)}</strong> (${botG.r90_low_n}/${fmtNum(botG.r90_n)}, <strong>${botG.sliding}↓ sliding</strong> vs ${botG.improving}↑), led by <strong>${critG.hubs} critical hubs</strong> at <strong>${fmtPct1(critG.r90_low_share)}</strong> 1–2★ (${critG.r90_low_n}/${critG.r90_n}, ${fmtNum(critG.cars)} cars).`;
+
+const journeyLeadHtml =
+  `<strong>Sharpest Finding on the Page (Coverage Caveat: ${jCov.classified_n} of ${fmtNum(jCov.total_90d_n)} reviews = ${jCov.classified_share}% matched; ${jCov.unspecified_share}% General/Unspecified):</strong> ` +
+  `Explicit <strong>Car Buyers are only ${buyerJ.share_of_reviews}%</strong> of 90d reviews (n=${buyerJ.total_reviews}), yet <strong>${buyerJ.low_star_share}% (${buyerJ.low_star_count}/${buyerJ.total_reviews}) are 1–2★</strong> — nearly <strong>4× the ${genJ.low_star_share}% rate</strong> (${genJ.low_star_count}/${fmtNum(genJ.total_reviews)}) of unspecified reviews. ` +
+  `Sellers are only n=${sellerJ.total_reviews} (${sellerJ.low_star_count} low-star), so the seller rate is suppressed as low-n.`;
 
 const landingPeerHtml = `
       <div class="peer-tile peer-tile-alert">
@@ -156,13 +176,15 @@ html = replaceById(html, 'kpi-lowstar', `${kpis.true_90d_low_star_share}%`);
 html = replaceById(html, 'kpi-lowstar-sub', `Last 90d: ${kpis.true_90d_low_star_count} / ${fmtNum(meta.total_90d_reviews)} capped newest rev · avg ${kpis.true_90d_rating}★`);
 
 html = replaceById(html, 'kpi-direction', `${kpis.sliding_hubs_count}↓ / ${kpis.improving_hubs_count}↑`);
-html = replaceById(html, 'kpi-direction-sub', `90d vs prior 6m: ${dirDeltaStr} (n=${fmtNum(meta.total_prior_6m_reviews)} prior)`);
+html = replaceById(html, 'kpi-direction-sub', `Top ${topG.hubs} improved (${topG.prior_low_share}%→${topG.r90_low_share}%); bottom ${botG.hubs} slid (${botG.prior_low_share}%→${botG.r90_low_share}%)`);
 
 html = replaceById(html, 'kpi-inv-date-tag', esc(humanDate));
 html = replaceById(html, 'kpi-inv-risk', `${fmtNum(kpis.inventory_at_risk)} cars`);
 html = replaceById(html, 'kpi-inv-risk-sub', `Point-in-time ${esc(humanDate)} · ${kpis.inventory_at_risk_share}% of ${fmtNum(meta.total_live_inventory)} cars in ${kpis.at_risk_hubs_count} hubs &lt;75 (moves daily)`);
 
 html = replaceById(html, 'kpi-insight-note', insightHtml);
+html = replaceById(html, 'bifurcation-strip', bifurcationHtml);
+html = replaceById(html, 'journey-lead-callout', journeyLeadHtml);
 html = replaceById(html, 'landing-peer-strip', landingPeerHtml);
 html = replaceById(html, 'formula-weights-grid', formulaWeightsHtml);
 html = replaceById(html, 'formula-why-text', `<strong>Why 75 is the At-Risk Cutoff:</strong> ${esc(formula.why_75)}`);

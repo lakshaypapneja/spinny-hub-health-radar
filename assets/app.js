@@ -143,13 +143,13 @@
     $('kpi-lowstar').textContent = fmtPct(kpis.true_90d_low_star_share);
     $('kpi-lowstar-sub').textContent = `Last 90d: ${kpis.true_90d_low_star_count} / ${fmtNum(meta.total_90d_reviews)} capped newest rev · avg ${kpis.true_90d_rating}★`;
 
-    // KPI #4: Hub Direction
-    const dirDeltaStr =
-      kpis.direction_rating_delta != null
-        ? `${kpis.direction_rating_delta >= 0 ? '+' : ''}${kpis.direction_rating_delta.toFixed(2)}★ vs prior 6m`
-        : '90d vs prior 6m';
+    // KPI #4: Hub Direction (reconciled top-half vs bottom-half)
+    const bif = DATA.bifurcation || {};
+    const topG = bif.healthy_ge_75 || {};
+    const botG = bif.at_risk_lt_75 || {};
+    const critG = bif.critical_lt_55 || {};
     $('kpi-direction').textContent = `${kpis.sliding_hubs_count}↓ / ${kpis.improving_hubs_count}↑`;
-    $('kpi-direction-sub').textContent = `90d vs prior 6m: ${dirDeltaStr} (n=${fmtNum(meta.total_prior_6m_reviews)} prior)`;
+    $('kpi-direction-sub').textContent = `Top ${topG.hubs} improved (${fmtPct(topG.prior_low_share)}→${fmtPct(topG.r90_low_share)}); bottom ${botG.hubs} slid (${fmtPct(botG.prior_low_share)}→${fmtPct(botG.r90_low_share)})`;
 
     // KPI #5: Snapshot-stamped At-Risk Inventory (using 70% current-quarter score)
     $('kpi-inv-date-tag').textContent = humanDate;
@@ -160,12 +160,21 @@
     const top2 = themes[1];
     const highNDeficit = (peers.head_to_head_metros || []).find((m) => !m.is_indicative && m.gap_pp > 0);
     const chennaiRow = (peers.head_to_head_metros || []).find((m) => m.metro === 'Chennai');
+    const buyerJ = (DATA.journey_split || []).find((j) => j.role === 'buyer') || {};
+    const genJ = (DATA.journey_split || []).find((j) => j.role === 'general') || {};
+    const jCov = DATA.journey_coverage || {};
+
     $('kpi-insight-note').innerHTML = `
-      <strong>Executive Takeaway (Last 90d: Sep 19–Dec 18 · Snapshot ${esc(humanDate)} · capped at ${meta.max_reviews_per_hub_cap}/hub, ${meta.hubs_at_review_cap}/67 hit cap):</strong>
+      <strong>Executive Takeaway (Last 90d: Sep 19–Dec 18 · Snapshot ${esc(humanDate)} · capped at ${meta.max_reviews_per_hub_cap}/hub, ${meta.hubs_at_review_cap}/${meta.scored_hubs} hit cap):</strong>
       <strong>${kpis.unanswered_low_90d} recent 1–2★ reviews remain unanswered</strong> — an immediate fix this week.
       At the exact same format, Spinny’s <strong>Mall/Urban Car Hubs (${mallRow.spinny_hubs})</strong> run <strong>+${mallRow.gap_pp}pp worse than Cars24 Mall Hubs</strong> (${mallRow.spinny_low_share}% vs ${mallRow.cars24_low_share}% 1–2★), whereas <strong>Spinny Parks (${parkRow.spinny_hubs})</strong> beat Cars24 Yards by <strong>${Math.abs(parkRow.gap_pp)}pp</strong> (${parkRow.spinny_low_share}% vs ${parkRow.cars24_low_share}%).
       ${highNDeficit ? `Among high-volume metros (n≥150 each), <strong>${esc(highNDeficit.metro)}</strong> shows a <strong>+${highNDeficit.gap_pp}pp</strong> deficit vs. Cars24 (n=${highNDeficit.spinny_r90} vs n=${highNDeficit.cars24_r90})` : ''}${chennaiRow ? `; Chennai is sharpest at +${chennaiRow.gap_pp}pp (<em>indicative</em>, n=${chennaiRow.spinny_r90} vs n=${chennaiRow.cars24_r90})` : ''}.
-      Under the <strong>70% current-quarter Health Score</strong>, <strong>${fmtNum(kpis.inventory_at_risk)} cars (${kpis.inventory_at_risk_share}%)</strong> sit in ${kpis.at_risk_hubs_count} hubs &lt;75 as of ${esc(humanDate)} — led by <strong>${esc(top1?.label)}</strong> (${top1?.share_90d}%, n=${top1?.count_90d}) and <strong>${esc(top2?.label)}</strong> (${top2?.share_90d}%, n=${top2?.count_90d}).
+      <strong>Buyer Signal (${jCov.classified_share}% role coverage, ${jCov.classified_n}/${fmtNum(jCov.total_90d_n)} reviews):</strong> Explicit buyers are just <strong>${buyerJ.share_of_reviews}%</strong> of 90d reviews (n=${buyerJ.total_reviews}), yet <strong>${buyerJ.low_star_share}%</strong> are 1–2★ vs. <strong>${genJ.low_star_share}%</strong> for unspecified reviews (${genJ.share_of_reviews}% of corpus) — led by <strong>${esc(top1?.label)}</strong> (${top1?.share_90d}%, n=${top1?.count_90d}) and <strong>${esc(top2?.label)}</strong> (${top2?.share_90d}%, n=${top2?.count_90d}).
+    `;
+
+    $('bifurcation-strip').innerHTML = `
+      <strong>Reconciling “Fleet Improving (+${kpis.direction_rating_delta.toFixed(2)}★, ${fmtPct(kpis.prior_6m_low_star_share)} → ${fmtPct(kpis.true_90d_low_star_share)})” vs. “Half the Network At Risk (${botG.hubs}/${meta.scored_hubs} hubs, ${fmtPct(botG.cars_share)} of cars)”:</strong>
+      The network is <strong>bifurcating</strong>. Improvement is concentrated in the <strong>top ${topG.hubs} healthy hubs (≥75, ${fmtNum(topG.cars)} cars)</strong>, where 1–2★ share fell from <strong>${fmtPct(topG.prior_low_share)} → ${fmtPct(topG.r90_low_share)}</strong> (${topG.r90_low_n}/${fmtNum(topG.r90_n)}, ${topG.improving}↑ / ${topG.sliding}↓) — pulling the high-volume weighted fleet average up. Meanwhile the <strong>bottom ${botG.hubs} at-risk hubs (&lt;75, ${fmtNum(botG.cars)} cars)</strong> deteriorated from <strong>${fmtPct(botG.prior_low_share)} → ${fmtPct(botG.r90_low_share)}</strong> (${botG.r90_low_n}/${fmtNum(botG.r90_n)}, <strong>${botG.sliding}↓ sliding</strong> vs ${botG.improving}↑), led by <strong>${critG.hubs} critical hubs</strong> at <strong>${fmtPct(critG.r90_low_share)}</strong> 1–2★ (${critG.r90_low_n}/${critG.r90_n}, ${fmtNum(critG.cars)} cars).
     `;
 
     // Tab 1 Same-Format Peer Comparison Strip (3 high-n peer formats + All Combined; CarDekho moved strictly to footnote)
@@ -238,63 +247,50 @@
   function renderPrimaryCharts() {
     if (typeof Chart === 'undefined') return;
 
-    // 1. 9-Month Direction Series: Spinny vs Cars24 vs True Value
-    const ms = DATA.monthly_series;
-    const allMonths = [...new Set([...ms.spinny, ...ms.cars24, ...ms.truevalue].map((x) => x.month))].sort();
-    const mapByM = (arr) => new Map(arr.map((x) => [x.month, x]));
-    const spM = mapByM(ms.spinny);
-    const c24M = mapByM(ms.cars24);
-    const tvM = mapByM(ms.truevalue);
-
+    // 1. Spinny-Only 9-Month Direction Series (Apr-Dec 2026: 1-2★ share line + monthly volume bars; peers live strictly in matched Last-90d views)
+    const spSeries = DATA.monthly_series.spinny || [];
     const ctxDir = $('chart-monthly-direction').getContext('2d');
     if (charts.monthlyDir) charts.monthlyDir.destroy();
     charts.monthlyDir = new Chart(ctxDir, {
-      type: 'line',
       data: {
-        labels: allMonths,
+        labels: spSeries.map((x) => x.month),
         datasets: [
           {
-            label: 'Spinny Hubs (67)',
-            data: allMonths.map((m) => spM.get(m)?.low_star_share ?? null),
+            type: 'line',
+            label: 'Spinny 1–2★ Share (%) — 9m Capped Pull',
+            data: spSeries.map((x) => x.low_star_share),
             borderColor: '#ed264f',
-            backgroundColor: 'rgba(237, 38, 79, 0.08)',
+            backgroundColor: 'rgba(237, 38, 79, 0.10)',
             borderWidth: 2.8,
-            pointRadius: 3.5,
+            pointRadius: 4,
             tension: 0.25,
             fill: true,
+            yAxisID: 'y',
           },
           {
-            label: 'Cars24 Hubs (25)',
-            data: allMonths.map((m) => c24M.get(m)?.low_star_share ?? null),
-            borderColor: '#2e054e',
-            borderWidth: 2.2,
-            borderDash: [5, 4],
-            pointRadius: 3,
-            tension: 0.25,
-          },
-          {
-            label: 'Maruti True Value (15)',
-            data: allMonths.map((m) => tvM.get(m)?.low_star_share ?? null),
-            borderColor: '#0284c7',
-            borderWidth: 2,
-            pointRadius: 3,
-            tension: 0.25,
+            type: 'bar',
+            label: 'Monthly Reviews Captured (n, 75/hub cap)',
+            data: spSeries.map((x) => x.total),
+            backgroundColor: 'rgba(46, 5, 78, 0.18)',
+            borderRadius: 4,
+            maxBarThickness: 32,
+            yAxisID: 'y1',
           },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        spanGaps: true,
         plugins: {
           legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11.5 } } },
           tooltip: {
             callbacks: {
               label: (ctx) => {
-                const m = allMonths[ctx.dataIndex];
-                const src = ctx.datasetIndex === 0 ? spM : ctx.datasetIndex === 1 ? c24M : tvM;
-                const pt = src.get(m);
-                return pt ? ` ${ctx.dataset.label}: ${pt.low_star_share}% (${pt.low_star}/${pt.total}, n=${pt.total})` : '';
+                const pt = spSeries[ctx.dataIndex];
+                if (!pt) return '';
+                return ctx.datasetIndex === 0
+                  ? ` Spinny 1–2★ Share: ${pt.low_star_share}% (${pt.low_star}/${pt.total}, avg ${pt.avg_rating}★)`
+                  : ` Reviews captured in month: n = ${pt.total}`;
               },
             },
           },
@@ -302,10 +298,18 @@
         scales: {
           x: { grid: { display: false }, ticks: { font: { size: 11 } } },
           y: {
+            position: 'left',
             beginAtZero: true,
             title: { display: true, text: '1–2★ Share (%)', font: { size: 11 } },
             ticks: { callback: (v) => `${v}%`, font: { size: 11 } },
             grid: { color: '#efeaf5' },
+          },
+          y1: {
+            position: 'right',
+            beginAtZero: true,
+            title: { display: true, text: 'Monthly n', font: { size: 11 } },
+            grid: { drawOnChartArea: false },
+            ticks: { font: { size: 11 } },
           },
         },
       },
@@ -688,6 +692,17 @@
       `
       )
       .join('');
+
+    const jCov = DATA.journey_coverage || {};
+    const buyerJ = (DATA.journey_split || []).find((j) => j.role === 'buyer') || {};
+    const sellerJ = (DATA.journey_split || []).find((j) => j.role === 'seller') || {};
+    const genJ = (DATA.journey_split || []).find((j) => j.role === 'general') || {};
+
+    $('journey-lead-callout').innerHTML = `
+      <strong>Sharpest Finding on the Page (Coverage Caveat: ${jCov.classified_n} of ${fmtNum(jCov.total_90d_n)} reviews = ${jCov.classified_share}% matched; ${jCov.unspecified_share}% General/Unspecified):</strong>
+      Explicit <strong>Car Buyers are only ${buyerJ.share_of_reviews}%</strong> of 90d reviews (n=${buyerJ.total_reviews}), yet <strong>${buyerJ.low_star_share}% (${buyerJ.low_star_count}/${buyerJ.total_reviews}) are 1–2★</strong> — nearly <strong>4× the ${genJ.low_star_share}% rate</strong> (${genJ.low_star_count}/${fmtNum(genJ.total_reviews)}) of unspecified reviews.
+      Sellers are only n=${sellerJ.total_reviews} (${sellerJ.low_star_count} low-star), so the seller rate is suppressed as low-n.
+    `;
 
     $('journey-cards').innerHTML = DATA.journey_split
       .map(
